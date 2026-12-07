@@ -94,12 +94,13 @@ public class FileUtils {
      * @param file Location
      */
     public static void recursiveDelete(File file) {
-        if (file.isDirectory()) {
-            String[] children = file.list();
-            if (children != null){
-                for (String child : children) {
-                    recursiveDelete(new File(file, child));
-                }
+        String[] children = file.list();
+        if (children == null) return;
+        for (String child : children) {
+            File item = new File(file, child);
+            recursiveDelete(item);
+            if (!item.delete()) {
+                Timber.w("Could not delete %s", item);
             }
         }
     }
