@@ -33,6 +33,7 @@ import java.net.URLDecoder;
 
 import javax.inject.Inject;
 
+import butter.droid.tv.BuildConfig;
 import butter.droid.tv.TVButterApplication;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -41,7 +42,8 @@ import okhttp3.Response;
 
 public class RecommendationContentProvider extends ContentProvider {
 
-    public static final String AUTHORITY = "pct.droid.tv.RecommendationContentProvider";
+    // must match the manifest; it carries the application id so builds with other ids (debug, forks) can be installed side by side
+    public static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".recommendations";
     public static final String CONTENT_URI = "content://" + AUTHORITY + "/";
 
     @Inject
