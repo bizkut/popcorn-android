@@ -80,10 +80,11 @@ public class Quality {
     }
 
     /**
-     * @return The url
+     * @return The url. The API sends most movie magnets HTML-escaped ({@code &amp;tr=...}), and a magnet parser
+     * reads those as unknown "amp;tr" fields, dropping every tracker.
      */
     public String getUrl() {
-        return url;
+        return url == null ? null : url.replace("&amp;", "&");
     }
 
     /**
