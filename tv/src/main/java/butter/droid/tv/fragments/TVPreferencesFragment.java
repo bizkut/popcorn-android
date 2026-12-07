@@ -51,10 +51,11 @@ public class TVPreferencesFragment extends GuidedStepFragment implements Prefere
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        // before super.onCreate, which builds the actions with the injected update manager
         TVButterApplication.getAppContext()
                 .getComponent()
                 .inject(this);
+        super.onCreate(savedInstanceState);
     }
 
     @Override
@@ -102,6 +103,8 @@ public class TVPreferencesFragment extends GuidedStepFragment implements Prefere
         super.onGuidedActionClicked(action);
         mLastSelectedActionIndex = getSelectedActionPosition();
         mPrefs.get(mLastSelectedActionIndex).onClick();
+        // toggles and "Check for updates" change their own subtitle
+        updateAction(mLastSelectedActionIndex);
         setSelectedActionPosition(mLastSelectedActionIndex);
     }
 
@@ -225,10 +228,7 @@ public class TVPreferencesFragment extends GuidedStepFragment implements Prefere
     }
 
     private void updateAction(int position) {
-        GuidedAction action = mActions.get(position);
-        action.setLabel2(mPrefs.get(position).getSubtitle());
-        mActions.set(position, action);
-
-        super.onCreateActions(mActions, null);
+        mActions.get(position).setDescription(mPrefs.get(position).getSubtitle());
+        notifyActionChanged(position);
     }
 }
