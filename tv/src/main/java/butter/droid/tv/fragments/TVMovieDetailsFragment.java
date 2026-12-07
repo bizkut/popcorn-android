@@ -17,6 +17,7 @@
 
 package butter.droid.tv.fragments;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -160,9 +161,14 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
 			if (!youTubeManager.isYouTubeUrl(movie.trailer)) {
 				TVVideoPlayerActivity.startActivity(getActivity(), new StreamInfo(movie, null, null, null, null, movie.trailer));
             } else {
-				Intent trailerIntent = new Intent(Intent.ACTION_VIEW);
-				trailerIntent.setData(Uri.parse(movie.trailer));
-				startActivity(trailerIntent);
+				// web links can go to a browser stub when the YouTube app isn't verified for youtube.com, and TVs rarely
+				// have a browser; YouTube always takes vnd.youtube, but crashes on the opaque vnd.youtube:<id> form
+				Uri trailer = Uri.parse(movie.trailer);
+				try {
+					startActivity(new Intent(Intent.ACTION_VIEW, trailer.buildUpon().scheme("vnd.youtube").build()));
+				} catch (ActivityNotFoundException e) {
+					startActivity(new Intent(Intent.ACTION_VIEW, trailer));
+				}
             }
         }
 	}
