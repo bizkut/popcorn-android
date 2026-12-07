@@ -21,6 +21,7 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.widget.Toast;
 import androidx.leanback.app.DetailsSupportFragment;
 import androidx.leanback.widget.AbstractDetailsDescriptionPresenter;
 import androidx.leanback.widget.Action;
@@ -43,7 +44,9 @@ import java.util.ArrayList;
 import butter.droid.base.providers.media.MediaProvider;
 import butter.droid.base.providers.media.models.Media;
 import butter.droid.base.utils.ThreadUtils;
+import butter.droid.tv.R;
 import butter.droid.tv.activities.TVMediaDetailActivity;
+import timber.log.Timber;
 
 public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
         implements MediaProvider.Callback,
@@ -178,6 +181,7 @@ public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
 
         ThreadUtils.runOnUiThread(new Runnable() {
             @Override public void run() {
+                if (!isAdded()) return;
                 final DetailsOverviewRow detailRow = createDetailsOverviewRow();
                 mAdapter.replace(0, detailRow);
                 onDetailLoaded();
@@ -187,7 +191,13 @@ public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
 
     @Override
     public void onFailure(Exception e) {
-        //todo: on load failure
+        Timber.w(e, "Couldn't load the details of %s", mItem.title);
+        ThreadUtils.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (!isAdded()) return;
+                Toast.makeText(getActivity(), R.string.details_load_failed, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     public interface Callback { }

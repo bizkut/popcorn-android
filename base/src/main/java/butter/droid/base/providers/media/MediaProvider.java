@@ -266,26 +266,26 @@ public abstract class MediaProvider extends BaseProvider {
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 try {
-                    if (response.isSuccessful()) {
-
-                        String responseStr = response.body().string();
-
-                        if (responseStr.isEmpty()) {
-                            callback.onFailure(new NetworkErrorException("Empty response"));
-                        }
-
-                        ArrayList<Media> formattedData = getResponseDetailsFormattedList(responseStr);
-                        if (formattedData.size() > 0) {
-                            callback.onSuccess(null, formattedData);
-                            return;
-                        }
-                        callback.onFailure(new IllegalStateException("Empty list"));
+                    if (!response.isSuccessful()) {
+                        callback.onFailure(new NetworkErrorException("Couldn't connect to API"));
                         return;
                     }
+
+                    String responseStr = response.body().string();
+                    if (responseStr.isEmpty()) {
+                        callback.onFailure(new NetworkErrorException("Empty response"));
+                        return;
+                    }
+
+                    ArrayList<Media> formattedData = getResponseDetailsFormattedList(responseStr);
+                    if (formattedData.size() > 0) {
+                        callback.onSuccess(null, formattedData);
+                        return;
+                    }
+                    callback.onFailure(new IllegalStateException("Empty list"));
                 } catch (Exception e) {
                     callback.onFailure(e);
                 }
-                callback.onFailure(new NetworkErrorException("Couldn't connect to API"));
             }
         });
     }
