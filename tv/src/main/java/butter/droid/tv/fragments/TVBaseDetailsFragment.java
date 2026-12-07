@@ -17,11 +17,10 @@
 
 package butter.droid.tv.fragments;
 
-import android.annotation.TargetApi;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import androidx.leanback.app.DetailsSupportFragment;
 import androidx.leanback.widget.AbstractDetailsDescriptionPresenter;
 import androidx.leanback.widget.Action;
@@ -44,7 +43,6 @@ import java.util.ArrayList;
 import butter.droid.base.providers.media.MediaProvider;
 import butter.droid.base.providers.media.models.Media;
 import butter.droid.base.utils.ThreadUtils;
-import butter.droid.base.utils.VersionUtils;
 import butter.droid.tv.activities.TVMediaDetailActivity;
 
 public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
@@ -58,6 +56,9 @@ public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
     private ClassPresenterSelector mPresenterSelector;
     private Media mItem;
     private String mHeroImage;
+    // Picasso only keeps a weak reference to a Target; if it is collected the hero image never arrives,
+    // the shared element enter transition stays postponed and the page never becomes visible
+    private Target mHeroTarget;
 
     @Override
     public void onActivityCreated(Bundle savedInstanceState) {
@@ -92,6 +93,7 @@ public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (mHeroTarget != null) Picasso.get().cancelRequest(mHeroTarget);
     }
 
     private void setupAdapter() {
@@ -127,26 +129,33 @@ public abstract class TVBaseDetailsFragment extends DetailsSupportFragment
     private DetailsOverviewRow createDetailsOverviewRow() {
         final DetailsOverviewRow detailsRow = new DetailsOverviewRow(mItem);
 
-        Picasso.get().load(mHeroImage).into(new Target() {
+        if (TextUtils.isEmpty(mHeroImage)) {
+            // no image to wait for
+            getActivity().startPostponedEnterTransition();
+            return detailsRow;
+        }
+
+        if (mHeroTarget != null) Picasso.get().cancelRequest(mHeroTarget);
+        mHeroTarget = new Target() {
             @Override
             public void onBitmapLoaded(Bitmap bitmap, Picasso.LoadedFrom from) {
+                if (!isAdded()) return;
                 detailsRow.setImageBitmap(getActivity(), bitmap);
                 mAdapter.notifyArrayItemRangeChanged(0, mAdapter.size());
-
             }
 
-            @TargetApi(Build.VERSION_CODES.LOLLIPOP)
             @Override
             public void onBitmapFailed(Exception exc, Drawable errorDrawable) {
-                if(VersionUtils.isLollipop())
-                    getActivity().startPostponedEnterTransition();
+                if (!isAdded()) return;
+                getActivity().startPostponedEnterTransition();
             }
 
             @Override
             public void onPrepareLoad(Drawable placeHolderDrawable) {
 
             }
-        });
+        };
+        Picasso.get().load(mHeroImage).into(mHeroTarget);
         return detailsRow;
     }
 
