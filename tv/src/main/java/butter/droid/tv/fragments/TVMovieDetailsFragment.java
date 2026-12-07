@@ -29,7 +29,9 @@ import androidx.leanback.widget.OnActionClickedListener;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import javax.inject.Inject;
 
@@ -108,7 +110,11 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
 			String content_language = PrefUtils.get(getActivity(), Prefs.CONTENT_LOCALE, language);
 			String locale = LocaleUtils.toLocale(content_language).getLanguage();
 
-			List<String> qualities = new ArrayList<>(movie.torrents.get(locale).keySet());
+			// the API may have no torrents in the content language
+			Map<String, Media.Torrent> torrents = movie.torrents.get(locale);
+			if (torrents == null) torrents = movie.torrents.get("en");
+			if (torrents == null) torrents = movie.torrents.isEmpty() ? new HashMap<String, Media.Torrent>() : movie.torrents.values().iterator().next();
+			List<String> qualities = new ArrayList<>(torrents.keySet());
 
 			if (movie.trailer != null) {
 				addAction(new TrailerAction(qualities.size() + 1, getResources().getString(R.string.watch),
@@ -117,7 +123,7 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
 
 			for (String quality : qualities) {
 
-				Media.Torrent torrent = movie.torrents.get(locale).get(quality);
+				Media.Torrent torrent = torrents.get(quality);
 
 				//add action
 				addAction(new WatchAction((long) qualities.indexOf(quality), getResources().getString(
