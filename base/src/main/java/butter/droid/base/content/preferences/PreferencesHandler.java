@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import androidx.fragment.app.FragmentActivity;
 import android.text.format.DateFormat;
+import android.widget.Toast;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -604,6 +605,39 @@ public interface PreferencesHandler {
                         public String get(PrefItem item) {
                             int limit = (Integer) item.getValue();
                             return limit + " connections";
+                        }
+                    })
+                    .build());
+
+            prefItems.add(PrefItem.newBuilder(context)
+                    .setIconResource(R.drawable.ic_prefs_connections)
+                    .setTitleResource(R.string.incoming_port)
+                    .setPreferenceKey(Prefs.LIBTORRENT_LISTENING_PORT)
+                    .hasNext(true)
+                    .setDefaultValue(0)
+                    .setOnClickListener(new PrefItem.OnClickListener() {
+                        @Override
+                        public void onClick(final PrefItem item) {
+                            handler.openListSelection(item.getTitle(), null, SelectionMode.NUMBER, item.getValue(), 0, 65535, new OnSelectionListener() {
+                                @Override
+                                public void onSelection(int position, Object value) {
+                                    int port = (Integer) value;
+                                    if (port != 0 && port < 1024) {
+                                        Toast.makeText(context, R.string.incoming_port_invalid, Toast.LENGTH_LONG).show();
+                                        return;
+                                    }
+                                    item.saveValue(port);
+                                }
+                            });
+                        }
+                    })
+                    .setSubtitleGenerator(new PrefItem.SubtitleGenerator() {
+                        @Override
+                        public String get(PrefItem item) {
+                            int port = (Integer) item.getValue();
+                            return port == 0
+                                    ? context.getString(R.string.incoming_port_automatic)
+                                    : context.getString(R.string.incoming_port_value, port);
                         }
                     })
                     .build());

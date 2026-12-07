@@ -45,6 +45,9 @@ public class TVPreferencesFragment extends GuidedStepFragment implements Prefere
     @Inject
     ButterUpdateManager butterUpdateManager;
 
+    // larger number ranges (a port) are typed in rather than picked from a list
+    private static final int MAX_LISTED_NUMBERS = 2000;
+
     private List<GuidedAction> mActions;
     private List<PrefItem> mPrefs;
     private int mLastSelectedActionIndex = 0;
@@ -182,6 +185,17 @@ public class TVPreferencesFragment extends GuidedStepFragment implements Prefere
                 break;
             case NUMBER:
             case NUMBER_SEEK:
+                if (highLimit - lowLimit > MAX_LISTED_NUMBERS) {
+                    GuidedStepFragment.add(getFragmentManager(), TVNumberInputFragment.newInstance(title, (int) currentValue, lowLimit, highLimit, new TVNumberInputFragment.Listener() {
+                        @Override
+                        public void onNumberEntered(int value) {
+                            onClickListener.onSelection(0, value);
+                            updateAction(mLastSelectedActionIndex);
+                        }
+                    }));
+                    break;
+                }
+
                 final String[] array = new String[highLimit - lowLimit + 1];
                 for(int i = 0; i <= highLimit - lowLimit; i++) {
                     array[i] = Integer.toString(i + lowLimit);

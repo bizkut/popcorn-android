@@ -117,6 +117,10 @@
     <string name="download_speed">Maximum download speed</string>
     <string name="upload_speed">Maximum upload speed</string>
     <string name="max_connections">Maximum total connections</string>
+    <string name="incoming_port">Incoming port</string>
+    <string name="incoming_port_automatic">Automatic (6881), opened on the router with UPnP when it allows it</string>
+    <string name="incoming_port_value">%d, opened on the router with UPnP when it allows it</string>
+    <string name="incoming_port_invalid">Use a port from 1024 to 65535, or 0 for automatic</string>
     <string name="dht_limit">DHT limit</string>
     <string name="unlimited">Unlimited</string>
     <string name="show_vpn">Show VPN option in menu</string>

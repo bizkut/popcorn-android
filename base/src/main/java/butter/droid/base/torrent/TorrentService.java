@@ -92,7 +92,18 @@ public class TorrentService extends Service implements TorrentServerListener {
                 .maxConnections(PrefUtils.get(this, Prefs.LIBTORRENT_CONNECTION_LIMIT, 200))
                 .maxDownloadSpeed(PrefUtils.get(this, Prefs.LIBTORRENT_DOWNLOAD_LIMIT, 0))
                 .maxUploadSpeed(PrefUtils.get(this, Prefs.LIBTORRENT_UPLOAD_LIMIT, 0))
+                // libtorrent opens the port on the router with UPnP and NAT-PMP, so peers can connect to us
+                .listeningPort(getListeningPort())
                 .build();
+    }
+
+    /**
+     * @return the incoming port chosen in the preferences, or -1 for libtorrent's default
+     */
+    private int getListeningPort() {
+        int port = PrefUtils.get(this, Prefs.LIBTORRENT_LISTENING_PORT, 0);
+        // apps can't listen on ports below 1024
+        return port >= 1024 && port <= 65535 ? port : -1;
     }
 
     private void createChannel(NotificationManager notificationManager) {
