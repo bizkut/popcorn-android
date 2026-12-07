@@ -24,6 +24,10 @@
     <dimen name="card_thumbnail_width">160dp</dimen>
     <dimen name="card_thumbnail_height">90dp</dimen>
     <dimen name="card_noimage_padding">16dp</dimen>
+    <!-- recently watched cards show the 16:9 backdrop -->
+    <dimen name="resume_card_width">256dp</dimen>
+    <dimen name="resume_card_height">144dp</dimen>
+    <dimen name="resume_card_progress_height">4dp</dimen>
 
     <dimen name="player_control_button_size">96dp</dimen>
 

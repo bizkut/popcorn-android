@@ -41,6 +41,7 @@ public class TVStreamLoadingActivity extends TVBaseActivity implements BaseStrea
 
 	public final static String EXTRA_STREAM_INFO = "stream_info";
 	public final static String EXTRA_SHOW_INFO = "show_info";
+	public final static String EXTRA_RESUME_POSITION = "resume_position";
 
 	private StreamInfo mInfo;
 	private TVStreamLoadingFragment mFragment;
@@ -54,6 +55,16 @@ public class TVStreamLoadingActivity extends TVBaseActivity implements BaseStrea
 	public static Intent newIntent(Context context, StreamInfo info) {
 		Intent i = new Intent(context, TVStreamLoadingActivity.class);
 		i.putExtra(EXTRA_STREAM_INFO, info);
+		return i;
+	}
+
+	/**
+	 * Streams something watched before, to play it from {@code resumePosition} ms on.
+	 */
+	public static Intent startActivity(Activity activity, StreamInfo info, long resumePosition) {
+		Intent i = newIntent(activity, info);
+		i.putExtra(EXTRA_RESUME_POSITION, resumePosition);
+		activity.startActivity(i);
 		return i;
 	}
 

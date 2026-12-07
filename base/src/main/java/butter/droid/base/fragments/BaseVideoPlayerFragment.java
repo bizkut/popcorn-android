@@ -64,6 +64,7 @@ import butter.droid.base.content.preferences.Prefs;
 import butter.droid.base.fragments.dialog.FileSelectorDialogFragment;
 import butter.droid.base.fragments.dialog.NumberPickerDialogFragment;
 import butter.droid.base.fragments.dialog.StringArraySelectorDialogFragment;
+import butter.droid.base.manager.history.WatchHistory;
 import butter.droid.base.manager.provider.ProviderManager;
 import butter.droid.base.providers.media.models.Media;
 import butter.droid.base.providers.subs.SubsProvider;
@@ -89,6 +90,8 @@ public abstract class BaseVideoPlayerFragment
 
     @Inject
     ProviderManager providerManager;
+    @Inject
+    WatchHistory watchHistory;
 
     public static final String RESUME_POSITION = "resume_position";
     private static final int SUBTITLE_MINIMUM_SIZE = 10;
@@ -307,10 +310,8 @@ public abstract class BaseVideoPlayerFragment
 
         mMediaPlayer.setMedia(media);
 
-        long resumeFrom = PrefUtils.get(getActivity(), RESUME_POSITION, mResumePosition);
-        if (resumeFrom > 0) {
-            mMediaPlayer.setTime(resumeFrom);
-        }
+        // the resume position is applied once playing (resumeVideo); seeking here as well, before the media is
+        // parsed, made VLC wander through a streamed file instead of landing on the position
 
         mDuration = mMediaPlayer.getLength();
         mMediaPlayer.play();
@@ -356,6 +357,14 @@ public abstract class BaseVideoPlayerFragment
     private void saveVideoCurrentTime() {
         long currentTime = mMediaPlayer.getTime();
         PrefUtils.save(getActivity(), RESUME_POSITION, currentTime);
+        recordWatchProgress(currentTime, mMediaPlayer.getLength());
+    }
+
+    private void recordWatchProgress(long position, long duration) {
+        StreamInfo streamInfo = mCallback == null ? null : mCallback.getInfo();
+        if (streamInfo != null) {
+            watchHistory.update(streamInfo, position, duration);
+        }
     }
 
     private void resumeVideo() {
@@ -436,6 +445,8 @@ public abstract class BaseVideoPlayerFragment
 
     private void endReached() {
         mEnded = true;
+        // watched to the end: it leaves the recently watched
+        recordWatchProgress(mDuration, mDuration);
         onPlaybackEndReached();
     }
 

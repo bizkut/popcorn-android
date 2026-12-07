@@ -45,6 +45,7 @@ import javax.inject.Inject;
 
 import butter.droid.base.ButterApplication;
 import butter.droid.base.content.preferences.Prefs;
+import butter.droid.base.manager.history.WatchHistory;
 import butter.droid.base.manager.provider.ProviderManager;
 import butter.droid.base.providers.media.MediaProvider;
 import butter.droid.base.providers.media.models.Media;
@@ -61,9 +62,11 @@ import butter.droid.tv.activities.TVMediaGridActivity;
 import butter.droid.tv.activities.TVOpenLinkActivity;
 import butter.droid.tv.activities.TVPreferencesActivity;
 import butter.droid.tv.activities.TVSearchActivity;
+import butter.droid.tv.activities.TVStreamLoadingActivity;
 import butter.droid.tv.activities.TVVideoPlayerActivity;
 import butter.droid.tv.presenters.MediaCardPresenter;
 import butter.droid.tv.presenters.MorePresenter;
+import butter.droid.tv.presenters.WatchProgressPresenter;
 import butter.droid.tv.utils.BackgroundUpdater;
 import hugo.weaving.DebugLog;
 import okhttp3.Call;
@@ -77,12 +80,21 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
 
     @Inject
     ProviderManager providerManager;
+    @Inject
+    WatchHistory watchHistory;
+
+    // starting a little earlier picks the story up again
+    private static final long RESUME_REWIND = 5 * 1000;
 
     private Integer mSelectedRow = 0;
 
     private ArrayObjectAdapter mRowsAdapter;
     private ArrayObjectAdapter mShowAdapter;
     private ArrayObjectAdapter mMoviesAdapter;
+    private ArrayObjectAdapter mRecentAdapter;
+    private ListRow mRecentRow;
+    private ListRow mMoviesRow;
+    private ListRow mShowsRow;
 
 
     private BackgroundUpdater mBackgroundUpdater;
@@ -117,6 +129,13 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        // back from the player, maybe with something new to resume
+        updateRecentlyWatched();
+    }
+
+    @Override
     public void onDestroy() {
         super.onDestroy();
         if (null != mBackgroundUpdater) mBackgroundUpdater.destroy();
@@ -128,6 +147,9 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
             onMediaItemClicked((MediaCardPresenter.CustomImageCardView) itemViewHolder.view, (MediaCardPresenter.MediaCardItem) item);
         } else if (item instanceof MorePresenter.MoreItem) {
             onMoreItemClicked((MorePresenter.MoreItem) item);
+        } else if (item instanceof WatchHistory.Entry) {
+            WatchHistory.Entry entry = (WatchHistory.Entry) item;
+            TVStreamLoadingActivity.startActivity(getActivity(), entry.toStreamInfo(), Math.max(0, entry.position - RESUME_REWIND));
         }
     }
 
@@ -139,6 +161,8 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
             MediaCardPresenter.MediaCardItem overviewItem = (MediaCardPresenter.MediaCardItem) item;
             if (overviewItem.isLoading()) return;
             mBackgroundUpdater.updateBackgroundAsync(((MediaCardPresenter.MediaCardItem) item).getMedia().headerImage);
+        } else if (item instanceof WatchHistory.Entry) {
+            mBackgroundUpdater.updateBackgroundAsync(((WatchHistory.Entry) item).headerImage);
         }
     }
 
@@ -172,7 +196,7 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
                     }
                 });
 
-                if(mSelectedRow == 1)
+                if (mSelectedRow == mRowsAdapter.indexOf(mShowsRow))
                     mBackgroundUpdater.updateBackgroundAsync(items.get(0).headerImage);
             }
 
@@ -207,7 +231,7 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
                     }
                 });
 
-                if(mSelectedRow == 0)
+                if (mSelectedRow == mRowsAdapter.indexOf(mMoviesRow))
                     mBackgroundUpdater.updateBackgroundAsync(items.get(0).headerImage);
             }
 
@@ -238,6 +262,8 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
     }
 
     private void setupAdapters() {
+        mRecentAdapter = new ArrayObjectAdapter(new WatchProgressPresenter());
+        mRecentRow = new ListRow(new HeaderItem(0, getString(R.string.recently_watched)), mRecentAdapter);
         setupMovies();
         setupTVShows();
         setupMoreMovies();
@@ -250,7 +276,8 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
         MediaCardPresenter mediaCardPresenter = new MediaCardPresenter(getActivity());
         mMoviesAdapter = new ArrayObjectAdapter(mediaCardPresenter);
         mMoviesAdapter.add(new MediaCardPresenter.MediaCardItem(true));
-        mRowsAdapter.add(new ListRow(moviesHeader, mMoviesAdapter));
+        mMoviesRow = new ListRow(moviesHeader, mMoviesAdapter);
+        mRowsAdapter.add(mMoviesRow);
     }
 
     private void setupMoreMovies() {
@@ -276,7 +303,24 @@ public class TVOverviewFragment extends BrowseFragment implements OnItemViewClic
         MediaCardPresenter mediaCardPresenter = new MediaCardPresenter(getActivity());
         mShowAdapter = new ArrayObjectAdapter(mediaCardPresenter);
         mShowAdapter.add(new MediaCardPresenter.MediaCardItem(true));
-        mRowsAdapter.add(new ListRow(showsHeader, mShowAdapter));
+        mShowsRow = new ListRow(showsHeader, mShowAdapter);
+        mRowsAdapter.add(mShowsRow);
+    }
+
+    /**
+     * Recently Watched is the first row, while there's something to resume.
+     */
+    private void updateRecentlyWatched() {
+        List<WatchHistory.Entry> entries = watchHistory.getEntries();
+        mRecentAdapter.clear();
+        mRecentAdapter.addAll(0, entries);
+
+        boolean shown = mRowsAdapter.indexOf(mRecentRow) >= 0;
+        if (entries.isEmpty() && shown) {
+            mRowsAdapter.remove(mRecentRow);
+        } else if (!entries.isEmpty() && !shown) {
+            mRowsAdapter.add(0, mRecentRow);
+        }
     }
 
     private void setupMoreTVShows() {

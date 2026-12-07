@@ -42,6 +42,7 @@ public class TVVideoPlayerActivity extends TVBaseActivity implements TVVideoPlay
 
     public final static String EXTRA_STREAM_INFO = "stream_info";
     public final static String EXTRA_SHOW_INFO = "episode_info";
+    public final static String EXTRA_RESUME_POSITION = "resume_position";
 
     private StreamInfo mStreamInfo;
     private boolean mIsBackPressed = false;
@@ -52,13 +53,13 @@ public class TVVideoPlayerActivity extends TVBaseActivity implements TVVideoPlay
         return startActivity(context, info, 0);
     }
 
-    public static Intent startActivity(
-        Context context,
-        StreamInfo info,
-        @SuppressWarnings("UnusedParameters") long resumePosition) {
+    /**
+     * @param resumePosition where to start playing, in ms
+     */
+    public static Intent startActivity(Context context, StreamInfo info, long resumePosition) {
         Intent i = new Intent(context, TVVideoPlayerActivity.class);
         i.putExtra(EXTRA_STREAM_INFO, info);
-        // todo: resume position
+        i.putExtra(EXTRA_RESUME_POSITION, resumePosition);
         context.startActivity(i);
         return i;
     }
@@ -179,8 +180,7 @@ public class TVVideoPlayerActivity extends TVBaseActivity implements TVVideoPlay
 
     @Override
     public Long getResumePosition() {
-        //todo: Implement ResumePosition on Android TV
-        return 0L;
+        return getIntent().getLongExtra(EXTRA_RESUME_POSITION, 0);
     }
 
     private void createStreamInfo() {

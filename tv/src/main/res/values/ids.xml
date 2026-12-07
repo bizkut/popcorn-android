@@ -70,4 +70,5 @@
     <item name="action_opensubtitles_password" type="id" />
     <item name="action_opensubtitles_sign_in" type="id" />
     <item name="action_opensubtitles_sign_out" type="id" />
+    <item name="watch_progress" type="id" />
 </resources>

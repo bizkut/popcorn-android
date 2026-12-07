@@ -194,7 +194,8 @@ public class TVStreamLoadingFragment extends BaseStreamLoadingFragment {
                     Show show = getActivity().getIntent().getParcelableExtra(TVStreamLoadingActivity.EXTRA_SHOW_INFO);
                     TVVideoPlayerActivity.startActivity(getActivity(), mStreamInfo, show);
                 } else {
-                    TVVideoPlayerActivity.startActivity(getActivity(), mStreamInfo, resumePosition);
+                    long resumeFrom = getActivity().getIntent().getLongExtra(TVStreamLoadingActivity.EXTRA_RESUME_POSITION, resumePosition);
+                    TVVideoPlayerActivity.startActivity(getActivity(), mStreamInfo, resumeFrom);
                 }
             } else {
                 mStartExternalButton.setVisibility(View.VISIBLE); 
