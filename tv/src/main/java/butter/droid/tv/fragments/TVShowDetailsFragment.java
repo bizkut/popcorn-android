@@ -88,7 +88,7 @@ public class TVShowDetailsFragment extends TVBaseDetailsFragment
         ArrayList<Media> mediaList = new ArrayList<>();
         mediaList.add(getShowItem());
 
-        providerManager.getCurrentMediaProvider().getDetail(mediaList, 0, this);
+        providerManager.getMediaProvider(ProviderManager.PROVIDER_TYPE_SHOW).getDetail(mediaList, 0, this);
     }
 
     @Override

@@ -86,7 +86,7 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
 		ArrayList<Media> mediaList = new ArrayList<>();
 		mediaList.add(getMovieItem());
 
-		providerManager.getCurrentMediaProvider().getDetail(mediaList, 0, this);
+		providerManager.getMediaProvider(ProviderManager.PROVIDER_TYPE_MOVIE).getDetail(mediaList, 0, this);
 	}
 
 	@Override
