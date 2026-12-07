@@ -234,7 +234,8 @@ public abstract class BaseStreamLoadingFragment extends Fragment
     private void startStream() {
         if (null == mService) throw new IllegalStateException("Torrent service must be bound");
         String torrentUrl = mStreamInfo.getTorrentUrl();
-        String torrentFile = mStreamInfo.getTorrentFile();
+        // the API gives no file for most torrents; an empty name makes the stream pick the largest file
+        String torrentFile = mStreamInfo.getTorrentFile() == null ? "" : mStreamInfo.getTorrentFile();
 
         //if the torrent service is currently streaming another file, stop it.
         if (mService.isStreaming() && !mService.getCurrentTorrentUrl().equals(torrentUrl)) {
