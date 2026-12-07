@@ -140,7 +140,7 @@ public class TVSearchFragment extends androidx.leanback.app.SearchFragment
 				@Override
 				public void onSuccess(MediaProvider.Filters filters, ArrayList<Media> items) {
 					List<MediaCardPresenter.MediaCardItem> list = MediaCardPresenter.convertMediaToOverview(items);
-					addRow(getString(R.string.show_results), list);
+					addRow(R.string.show_results, list);
 				}
 
 
@@ -160,7 +160,7 @@ public class TVSearchFragment extends androidx.leanback.app.SearchFragment
 				@Override
 				public void onSuccess(MediaProvider.Filters filters, ArrayList<Media> items) {
 					List<MediaCardPresenter.MediaCardItem> list = MediaCardPresenter.convertMediaToOverview(items);
-					addRow(getString(R.string.movie_results), list);
+					addRow(R.string.movie_results, list);
 				}
 
 
@@ -173,13 +173,20 @@ public class TVSearchFragment extends androidx.leanback.app.SearchFragment
 
 	}
 
-	private void addRow(String title, List<MediaCardPresenter.MediaCardItem> items) {
-		mRowsAdapter.remove(mLoadingRow);
+	// called on an OkHttp thread; the rows may only change on the UI thread
+	private void addRow(final int title, final List<MediaCardPresenter.MediaCardItem> items) {
+		mHandler.post(new Runnable() {
+			@Override
+			public void run() {
+				if (!isAdded()) return;
+				mRowsAdapter.remove(mLoadingRow);
 
-		HeaderItem header = new HeaderItem(0, title);
-		ArrayObjectAdapter listRowAdapter = new ArrayObjectAdapter(new MediaCardPresenter(getActivity()));
-		listRowAdapter.addAll(0, items);
-		mRowsAdapter.add(new ListRow(header, listRowAdapter));
+				HeaderItem header = new HeaderItem(0, getString(title));
+				ArrayObjectAdapter listRowAdapter = new ArrayObjectAdapter(new MediaCardPresenter(getActivity()));
+				listRowAdapter.addAll(0, items);
+				mRowsAdapter.add(new ListRow(header, listRowAdapter));
+			}
+		});
 	}
 
 	private void addLoadingRow() {
