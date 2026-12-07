@@ -17,322 +17,329 @@
 
 package butter.droid.base.manager.updater;
 
-import android.annotation.TargetApi;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.net.Uri;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
+
+import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 
-import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.security.MessageDigest;
 import java.util.Locale;
-import java.util.Observable;
-import java.util.zip.CRC32;
-import java.util.zip.Checksum;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
 import butter.droid.base.BuildConfig;
-import butter.droid.base.Constants;
+import butter.droid.base.R;
 import butter.droid.base.content.preferences.Prefs;
-import butter.droid.base.utils.NetworkUtils;
 import butter.droid.base.utils.PrefUtils;
-import butter.droid.base.utils.VersionUtils;
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 import okio.BufferedSink;
 import okio.Okio;
 import timber.log.Timber;
 
+/**
+ * Finds updates in the GitHub releases of the repository the app was built from. A release tagged
+ * {@code <variant>-v<version>} (e.g. {@code tv-v0.4.0}) with an APK named {@code <variant>-<arm|x86>-...apk}
+ * is an update when its version is higher than the installed one. The APK is downloaded into the app's cache
+ * and offered to the listener, which asks the user to install it.
+ */
 @Singleton
-public class ButterUpdateManager extends Observable {
+public class ButterUpdateManager {
 
-    public static int NOTIFICATION_ID = 0x808C049;
-    public final String STATUS_NO_UPDATE = "no_updates";
-    public final String STATUS_GOT_UPDATE = "got_update";
-
-    private final long MINUTES = 60 * 1000;
-    private final long HOURS = 60 * MINUTES;
-    private final long DAYS = 24 * HOURS;
-    private final long WAKEUP_INTERVAL = 15 * MINUTES;
-    private long UPDATE_INTERVAL = 3 * HOURS;
-
+    public static final int NOTIFICATION_ID = 0x808C049;
     public static final String ANDROID_PACKAGE = "application/vnd.android.package-archive";
-    private final String DATA_URLS[] = BuildConfig.UPDATE_URLS;
-    private Integer mCurrentUrl = 0;
 
     public static final String LAST_UPDATE_CHECK = "update_check";
-    private static final String LAST_UPDATE_KEY = "last_update";
     public static final String UPDATE_FILE = "update_file";
-    private static final String SHA1_TIME = "sha1_update_time";
-    private static final String SHA1_KEY = "sha1_update";
+    private static final String UPDATE_VERSION = "update_version";
 
+    private static final long HOURS = 60 * 60 * 1000;
+    private static final long UPDATE_INTERVAL = 12 * HOURS;
+
+    private static final String RELEASES_URL = "https://api.github.com/repos/" + BuildConfig.UPDATE_REPO + "/releases?per_page=30";
+    private static final String UPDATES_DIRECTORY = "updates";
+
+    private final Context mContext;
     private final OkHttpClient mHttpClient;
     private final ObjectMapper mapper;
-    private final Handler mUpdateHandler = new Handler();
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final String mVariant;
+    private final String mInstalledVersion;
 
-    private Context mContext = null;
-    private long lastUpdate = 0;
-    private String mPackageName;
-    private Integer mVersionCode;
-    private String mVariantStr;
-    private String mChannelStr;
-    private String mAbi;
-
+    @Nullable
     private Listener mListener;
-    Callback mCallback = new Callback() {
-        @Override
-        public void onFailure(Call call, IOException e) {
-            if (mCurrentUrl < DATA_URLS.length - 1) {
-                mCurrentUrl++;
-                Request newRequest = new Request.Builder()
-                        .url(DATA_URLS[mCurrentUrl])
-                        .build();
-
-                mHttpClient.newCall(newRequest).enqueue(mCallback);
-            } else {
-                setChanged();
-                notifyObservers(STATUS_NO_UPDATE);
-            }
-        }
-
-        @Override
-        public void onResponse(Call call, Response response) throws IOException {
-            String status = STATUS_NO_UPDATE;
-            try {
-                if (response.isSuccessful()) {
-                    JsonNode data = mapper.readTree(response.body().string());
-                    JsonNode variant = data.get(mVariantStr);
-
-                    JsonNode arch = null;
-                    JsonNode channel = variant.get(mChannelStr);
-                    if (channel != null) {
-                        arch = channel.get(mAbi);
-                    }
-
-                    ApplicationInfo appinfo = mContext.getApplicationInfo();
-                    if (arch != null) {
-                        if ((!arch.get("checksum").asText().equals(SHA1(appinfo.sourceDir)) || arch.get("versionCode").asInt() <= mVersionCode) || !VersionUtils.isUsingCorrectBuild()) {
-                            status = STATUS_GOT_UPDATE;
-                            downloadFile(arch.get("updateUrl").asText());
-                        }
-                    }
-                }
-
-                setChanged();
-                notifyObservers(status);
-
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-    };
-    private Runnable periodicUpdate = new Runnable() {
-        @Override
-        public void run() {
-            checkUpdates(false);
-            mUpdateHandler.removeCallbacks(periodicUpdate);
-            mUpdateHandler.postDelayed(this, WAKEUP_INTERVAL);
-        }
-    };
-    private BroadcastReceiver mConnectivityReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-
-            // do application-specific task(s) based on the current network state, such
-            // as enabling queuing of HTTP requests when currentNetworkInfo is connected etc.
-            if (NetworkUtils.isWifiConnected(context)) {
-                checkUpdates(false);
-                mUpdateHandler.postDelayed(periodicUpdate, UPDATE_INTERVAL);
-            } else {
-                mUpdateHandler.removeCallbacks(periodicUpdate);    // no network anyway
-            }
-        }
-    };
+    private boolean mChecking;
+    // set by the screen that asks the user, so a declined update isn't offered again on every screen of this launch
+    private boolean mOffered;
 
     @Inject
     public ButterUpdateManager(Context context, OkHttpClient okHttpClient, ObjectMapper objectMapper) {
-        if (Constants.DEBUG_ENABLED) {
-            UPDATE_INTERVAL = 3 * HOURS;
-        } else {
-            UPDATE_INTERVAL = 2 * DAYS;
-        }
-
-        mContext = context;
+        mContext = context.getApplicationContext();
         mHttpClient = okHttpClient;
         mapper = objectMapper;
-        mPackageName = context.getPackageName();
+        mVariant = context.getPackageName().contains("tv") ? "tv" : "mobile";
 
+        String versionName = "0";
         try {
-            PackageInfo pInfo = context.getPackageManager().getPackageInfo(mPackageName, 0);
-            mVersionCode = pInfo.versionCode;
+            versionName = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException e) {
-            e.printStackTrace();
+            Timber.e(e, "Couldn't read the installed version");
         }
+        mInstalledVersion = versionName;
 
-        lastUpdate = PrefUtils.get(mContext, LAST_UPDATE_KEY, 0l);
-        NOTIFICATION_ID += crc32(mPackageName);
-
-        ApplicationInfo appinfo = context.getApplicationInfo();
-
-        if (new File(appinfo.sourceDir).lastModified() > PrefUtils.get(mContext, SHA1_TIME, 0l)) {
-            PrefUtils.save(mContext, SHA1_KEY, SHA1(appinfo.sourceDir));
-            PrefUtils.save(mContext, SHA1_TIME, System.currentTimeMillis());
-
-            String updateFile = PrefUtils.get(mContext, UPDATE_FILE, "");
-            if (updateFile.length() > 0) {
-                if (new File(updateFile).delete()) {
-                    PrefUtils.remove(mContext, UPDATE_FILE);
-                }
-            }
+        // the update was installed, or this version is newer than it
+        String downloadedVersion = PrefUtils.get(mContext, UPDATE_VERSION, "");
+        if (downloadedVersion.length() > 0 && compareVersions(downloadedVersion, mInstalledVersion) <= 0) {
+            forgetDownloadedUpdate();
         }
-
-        context.registerReceiver(mConnectivityReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
     }
 
-    public void setListener(Listener listener) {
+    public void setListener(@Nullable Listener listener) {
         mListener = listener;
     }
 
-    private void downloadFile(final String location) {
-        Request request = new Request.Builder()
-                .url(location)
-                .build();
-
-        mHttpClient.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(Call call, IOException e) {
-                Timber.e("Failed to download update file", e);
-            }
-
-            @Override
-            public void onResponse(Call call, Response response) throws IOException {
-                if (response.isSuccessful()) {
-                    String fileName = location.substring(location.lastIndexOf('/') + 1);
-                    File downloadedFile = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), fileName);
-                    BufferedSink sink = Okio.buffer(Okio.sink(downloadedFile));
-                    sink.writeAll(response.body().source());
-                    sink.close();
-
-                    String updateFilePath = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getAbsolutePath() + "/" + fileName;
-
-                    PrefUtils.getPrefs(mContext).edit()
-                            .putString(SHA1_KEY, SHA1(updateFilePath))
-                            .putString(UPDATE_FILE, updateFilePath)
-                            .putLong(SHA1_TIME, System.currentTimeMillis())
-                            .apply();
-
-                    if (mListener != null) {
-                        mListener.updateAvailable(updateFilePath);
-                    }
-                }
-            }
-        });
+    /**
+     * Called once the user has been asked about the update; automatic checks don't ask again until the next launch.
+     */
+    public void onUpdateOffered() {
+        mOffered = true;
     }
 
     public void checkUpdatesManually() {
         checkUpdates(true);
     }
 
-    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+    /**
+     * @param forced checks now and tells the user the result, instead of checking at most every
+     *               {@link #UPDATE_INTERVAL} when the user allows automatic updates
+     */
     public void checkUpdates(boolean forced) {
-        long now = System.currentTimeMillis();
+        if (!forced) {
+            // debug builds have another package name and signing key, so a release can't replace them
+            if (BuildConfig.DEBUG) return;
+            if (!PrefUtils.get(mContext, Prefs.AUTOMATIC_UPDATES, true)) return;
+            if (PrefUtils.get(mContext, Prefs.WIFI_ONLY, true) && isNetworkMetered()) return;
 
-        if ((!PrefUtils.get(mContext, Prefs.AUTOMATIC_UPDATES, true) || (PrefUtils.get(mContext, Prefs.WIFI_ONLY, true) && !NetworkUtils.isWifiConnected(mContext))) && !forced) {
-            return;
+            if (!mOffered && offerDownloadedUpdate()) return;
+
+            if (PrefUtils.get(mContext, LAST_UPDATE_CHECK, 0L) + UPDATE_INTERVAL > System.currentTimeMillis()) return;
         }
 
-        PrefUtils.save(mContext, LAST_UPDATE_CHECK, now);
+        if (mChecking) return;
+        mChecking = true;
+        Timber.d("Checking for updates at %s", RELEASES_URL);
+        PrefUtils.save(mContext, LAST_UPDATE_CHECK, System.currentTimeMillis());
 
-        if (forced || (lastUpdate + UPDATE_INTERVAL) < now) {
-            lastUpdate = System.currentTimeMillis();
-            PrefUtils.save(mContext, LAST_UPDATE_KEY, lastUpdate);
+        Request request = new Request.Builder()
+                .url(RELEASES_URL)
+                .header("Accept", "application/vnd.github+json")
+                .build();
+        mHttpClient.newCall(request).enqueue(new ReleasesCallback(forced));
+    }
 
-            if (!forced && BuildConfig.GIT_BRANCH.contains("local")) return;
+    /**
+     * The intent that asks Android to install a downloaded update.
+     */
+    public static Intent getInstallIntent(Context context, String updateFile) {
+        Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".provider", new File(updateFile));
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, ANDROID_PACKAGE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
+    }
 
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-                mAbi = Build.CPU_ABI.toLowerCase(Locale.US);
-            } else {
-                mAbi = Build.SUPPORTED_ABIS[0].toLowerCase(Locale.US);
-            }
+    private class ReleasesCallback implements Callback {
 
-            if (mPackageName.contains("tv")) {
-                mVariantStr = "tv";
-            } else {
-                mVariantStr = "mobile";
-            }
+        private final boolean mForced;
 
-            if (BuildConfig.RELEASE_TYPE.toLowerCase(Locale.US).contains("release")) {
-                mChannelStr = "release";
-            } else {
-                mChannelStr = BuildConfig.GIT_BRANCH;
-            }
+        ReleasesCallback(boolean forced) {
+            mForced = forced;
+        }
 
-            Request request = new Request.Builder()
-                    .url(DATA_URLS[mCurrentUrl])
-                    .build();
+        @Override
+        public void onFailure(Call call, IOException e) {
+            Timber.w(e, "Couldn't check for updates");
+            finishCheck(mForced ? R.string.update_check_failed : 0);
+        }
 
-            mHttpClient.newCall(request).enqueue(mCallback);
-        } else if(PrefUtils.contains(mContext, UPDATE_FILE)) {
-            String fileName = PrefUtils.get(mContext, UPDATE_FILE, "");
-            if (fileName.length() > 0) {
-                if (!new File(fileName).exists()) {
-                    PrefUtils.remove(mContext, UPDATE_FILE);
-                } else {
-                    if(mListener != null)
-                        mListener.updateAvailable(fileName);
+        @Override
+        public void onResponse(Call call, Response response) {
+            try {
+                if (!response.isSuccessful()) {
+                    Timber.w("Couldn't check for updates: HTTP %d", response.code());
+                    finishCheck(mForced ? R.string.update_check_failed : 0);
+                    return;
                 }
+
+                JsonNode asset = null;
+                String version = null;
+                String tagPrefix = mVariant + "-v";
+                // the newest first; take the first release of this app with an APK for this device
+                for (JsonNode release : mapper.readTree(response.body().string())) {
+                    String tag = release.path("tag_name").asText();
+                    if (release.path("draft").asBoolean() || release.path("prerelease").asBoolean() || !tag.startsWith(tagPrefix)) {
+                        continue;
+                    }
+                    asset = findApk(release);
+                    if (asset != null) {
+                        version = tag.substring(tagPrefix.length());
+                        break;
+                    }
+                }
+                Timber.d("Newest %s release for this device: %s, installed %s", mVariant, version, mInstalledVersion);
+
+                if (asset == null || compareVersions(version, mInstalledVersion) <= 0) {
+                    finishCheck(mForced ? R.string.no_update : 0);
+                    return;
+                }
+
+                String updateFile = PrefUtils.get(mContext, UPDATE_FILE, "");
+                if (!version.equals(PrefUtils.get(mContext, UPDATE_VERSION, "")) || !new File(updateFile).exists()) {
+                    updateFile = download(asset);
+                    PrefUtils.getPrefs(mContext).edit()
+                            .putString(UPDATE_FILE, updateFile)
+                            .putString(UPDATE_VERSION, version)
+                            .apply();
+                }
+
+                finishCheck(0);
+                offer(updateFile);
+            } catch (Exception e) {
+                Timber.w(e, "Couldn't download the update");
+                finishCheck(mForced ? R.string.update_check_failed : 0);
+            } finally {
+                response.close();
             }
         }
     }
 
-    private String SHA1(String filename) {
-        final int BUFFER_SIZE = 8192;
-        byte[] buf = new byte[BUFFER_SIZE];
-        int length;
+    @Nullable
+    private JsonNode findApk(JsonNode release) {
+        String abi = Build.SUPPORTED_ABIS[0].toLowerCase(Locale.US);
+        String namePrefix = mVariant + "-" + (abi.contains("x86") ? "x86" : "arm") + "-";
+        for (JsonNode asset : release.path("assets")) {
+            String name = asset.path("name").asText();
+            if (name.startsWith(namePrefix) && name.endsWith(".apk")) {
+                return asset;
+            }
+        }
+        return null;
+    }
+
+    private String download(JsonNode asset) throws IOException {
+        File directory = new File(mContext.getCacheDir(), UPDATES_DIRECTORY);
+        // only one update is kept
+        File[] old = directory.listFiles();
+        if (old != null) {
+            for (File file : old) {
+                file.delete();
+            }
+        }
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            throw new IOException("Couldn't create " + directory);
+        }
+
+        Request request = new Request.Builder().url(asset.path("browser_download_url").asText()).build();
+        Response response = mHttpClient.newCall(request).execute();
         try {
-            FileInputStream fis = new FileInputStream(filename);
-            BufferedInputStream bis = new BufferedInputStream(fis);
-            MessageDigest md = MessageDigest.getInstance("SHA1");
-            while ((length = bis.read(buf)) != -1) {
-                md.update(buf, 0, length);
+            if (!response.isSuccessful()) {
+                throw new IOException("HTTP " + response.code() + " downloading the update");
             }
-
-            byte[] array = md.digest();
-            StringBuilder sb = new StringBuilder();
-            for (byte anArray : array) {
-                sb.append(Integer.toHexString((anArray & 0xFF) | 0x100).substring(1, 3));
+            File partial = new File(directory, asset.path("name").asText() + ".part");
+            BufferedSink sink = Okio.buffer(Okio.sink(partial));
+            try {
+                sink.writeAll(response.body().source());
+            } finally {
+                sink.close();
             }
-            return sb.toString();
-        } catch (Exception e) {
-            e.printStackTrace();
+            File apk = new File(directory, asset.path("name").asText());
+            if (!partial.renameTo(apk)) {
+                throw new IOException("Couldn't move the update to " + apk);
+            }
+            return apk.getAbsolutePath();
+        } finally {
+            response.close();
         }
-
-        return "sha1bad";
     }
 
-    private static int crc32(String str) {
-        byte bytes[] = str.getBytes();
-        Checksum checksum = new CRC32();
-        checksum.update(bytes, 0, bytes.length);
-        return (int) checksum.getValue();
+    private boolean offerDownloadedUpdate() {
+        String updateFile = PrefUtils.get(mContext, UPDATE_FILE, "");
+        if (updateFile.length() == 0) return false;
+        if (!new File(updateFile).exists()) {
+            forgetDownloadedUpdate();
+            return false;
+        }
+        offer(updateFile);
+        return true;
+    }
+
+    private void offer(final String updateFile) {
+        mMainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (mListener != null) mListener.updateAvailable(updateFile);
+            }
+        });
+    }
+
+    private void finishCheck(final int message) {
+        mMainHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                mChecking = false;
+                if (message != 0) Toast.makeText(mContext, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void forgetDownloadedUpdate() {
+        String updateFile = PrefUtils.get(mContext, UPDATE_FILE, "");
+        if (updateFile.length() > 0) new File(updateFile).delete();
+        PrefUtils.remove(mContext, UPDATE_FILE);
+        PrefUtils.remove(mContext, UPDATE_VERSION);
+    }
+
+    private boolean isNetworkMetered() {
+        ConnectivityManager connectivityManager = (ConnectivityManager) mContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+        return connectivityManager == null || connectivityManager.isActiveNetworkMetered();
+    }
+
+    /**
+     * Compares the leading dotted numbers of two versions, so "0.3.9#local" is 0.3.9.
+     */
+    static int compareVersions(String a, String b) {
+        String[] left = leadingVersion(a).split("\\.");
+        String[] right = leadingVersion(b).split("\\.");
+        for (int i = 0; i < Math.max(left.length, right.length); i++) {
+            int l = i < left.length && left[i].length() > 0 ? Integer.parseInt(left[i]) : 0;
+            int r = i < right.length && right[i].length() > 0 ? Integer.parseInt(right[i]) : 0;
+            if (l != r) return l < r ? -1 : 1;
+        }
+        return 0;
+    }
+
+    private static String leadingVersion(String version) {
+        int end = 0;
+        while (end < version.length() && (Character.isDigit(version.charAt(end)) || version.charAt(end) == '.')) {
+            end++;
+        }
+        return version.substring(0, end);
     }
 
     public interface Listener {

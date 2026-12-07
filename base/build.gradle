@@ -8,7 +8,8 @@ android {
     def buildNumber = (System.getenv('BUILD_NUMBER') == null ? 0 : System.getenv('BUILD_NUMBER')) as int
     def gitBranch = (System.getenv('GIT_BRANCH') == null ? 'local' : System.getenv('GIT_BRANCH').replace('origin/', ''))
     def releaseType = (System.getenv('RELEASE_TYPE') == null ? 'NONE' : System.getenv('RELEASE_TYPE'))
-    def updateUrls = (System.getenv('UPDATE_URLS') == null ? '"https://popcorntime.sh/android-update.json"' : System.getenv('UPDATE_URLS'))
+    // the GitHub repository whose releases the app updates from; CI builds update from the repository that built them
+    def updateRepo = System.getenv('UPDATE_REPO') ?: (System.getenv('GITHUB_REPOSITORY') ?: 'bizkut/popcorn-android')
     def animeUrls = (System.getenv('ANIME_URLS') == null ? '"https://popcorn-time.ga/"' : System.getenv('ANIME_URLS'))
     // the Popcorn Time API servers the DHT handed out, used until the app has found servers in the DHT itself
     def apiUrls = '"https://fusme.link/", "https://jfper.link/", "https://uxert.link/", "https://yrkde.link/"'
@@ -21,7 +22,7 @@ android {
         buildConfigField 'Integer', 'BUILD_NUMBER', '' + buildNumber + ''
         buildConfigField 'String', 'GIT_BRANCH', '\"' + gitBranch + '\"'
         buildConfigField 'String', 'RELEASE_TYPE', '\"' + releaseType + '\"'
-        buildConfigField 'String[]', 'UPDATE_URLS', '{' + updateUrls + '}'
+        buildConfigField 'String', 'UPDATE_REPO', '\"' + updateRepo + '\"'
         buildConfigField 'String[]', 'ANIME_URLS', '{' + animeUrls + '}'
         buildConfigField 'String[]', 'MOVIE_URLS', '{' + movieUrls + '}'
         buildConfigField 'String[]', 'TV_URLS', '{' + tvUrls + '}'

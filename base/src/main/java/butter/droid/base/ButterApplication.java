@@ -23,10 +23,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.net.Uri;
 import androidx.multidex.MultiDex;
 import androidx.core.app.NotificationCompat;
-import androidx.core.content.FileProvider;
 
 import com.sjl.foreground.Foreground;
 import com.squareup.leakcanary.LeakCanary;
@@ -143,17 +141,13 @@ public class ButterApplication extends Application implements ButterUpdateManage
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
 
         if (updateFile.length() > 0) {
-            Uri uri = FileProvider.getUriForFile(this, BuildConfig.APPLICATION_ID + ".provider", new File(updateFile));
+            Intent notificationIntent = ButterUpdateManager.getInstallIntent(this, updateFile);
             NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(this)
                     .setSmallIcon(R.drawable.ic_notif_logo)
                     .setContentTitle(getString(R.string.update_available))
                     .setContentText(getString(R.string.press_install))
                     .setAutoCancel(true)
                     .setDefaults(NotificationCompat.DEFAULT_ALL);
-
-            Intent notificationIntent = new Intent(Intent.ACTION_VIEW);
-            notificationIntent.setDataAndType(uri, ButterUpdateManager.ANDROID_PACKAGE);
-            notificationIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
             notificationBuilder.setContentIntent(PendingIntent.getActivity(this, 0, notificationIntent, 0));
 

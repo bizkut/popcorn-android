@@ -851,7 +851,7 @@ public interface PreferencesHandler {
                     .setIconResource(R.drawable.ic_prefs_auto_update)
                     .setTitleResource(R.string.auto_updates)
                     .setPreferenceKey(Prefs.AUTOMATIC_UPDATES)
-                    .setDefaultValue(false)
+                    .setDefaultValue(true)
                     .setOnClickListener(new PrefItem.OnClickListener() {
                         @Override
                         public void onClick(final PrefItem item) {

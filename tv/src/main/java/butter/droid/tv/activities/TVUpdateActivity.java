@@ -40,6 +40,7 @@ public class TVUpdateActivity extends TVBaseActivity {
 				.getComponent()
 				.inject(this);
 		super.onCreate(savedInstanceState, R.layout.activity_update);
+		updateManager.onUpdateOffered();
 	}
 
 }

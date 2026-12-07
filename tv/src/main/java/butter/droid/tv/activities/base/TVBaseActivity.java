@@ -18,8 +18,6 @@
 package butter.droid.tv.activities.base;
 
 import android.app.AlertDialog;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 
 import javax.inject.Inject;
@@ -31,7 +29,7 @@ import butter.droid.tv.activities.TVSearchActivity;
 public abstract class TVBaseActivity extends TVTorrentBaseActivity {
 
 	@Inject
-	ButterUpdateManager updateManager;
+	protected ButterUpdateManager updateManager;
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState, int layoutId) {
@@ -46,10 +44,7 @@ public abstract class TVBaseActivity extends TVTorrentBaseActivity {
 			updateManager.setListener(new ButterUpdateManager.Listener() {
 				@Override
 				public void updateAvailable(String updateFile) {
-					Intent installIntent = new Intent(Intent.ACTION_VIEW);
-					installIntent.setDataAndType(Uri.parse("file://" + updateFile), ButterUpdateManager.ANDROID_PACKAGE);
-					installIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-					startActivity(installIntent);
+					startActivity(ButterUpdateManager.getInstallIntent(TVBaseActivity.this, updateFile));
 				}
 			});
 			if (updateManager != null) updateManager.checkUpdatesManually();

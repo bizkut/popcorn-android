@@ -17,8 +17,6 @@
 
 package butter.droid.tv.fragments;
 
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.leanback.app.GuidedStepFragment;
@@ -58,10 +56,9 @@ public class TVUpdateFragment extends GuidedStepFragment {
         switch ((int) action.getId()) {
             case R.id.action_update_now:
                 String updateFile = PrefUtils.get(getActivity(), ButterUpdateManager.UPDATE_FILE, "");
-                Intent updateIntent = new Intent(Intent.ACTION_VIEW);
-                updateIntent.setDataAndType(Uri.parse("file://" + updateFile), ButterUpdateManager.ANDROID_PACKAGE);
-
-                getActivity().startActivity(updateIntent);
+                if (updateFile.length() > 0) {
+                    getActivity().startActivity(ButterUpdateManager.getInstallIntent(getActivity(), updateFile));
+                }
             case R.id.action_update_later:
                 getActivity().finish();
                 return;

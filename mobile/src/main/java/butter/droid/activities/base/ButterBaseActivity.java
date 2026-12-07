@@ -19,19 +19,14 @@ package butter.droid.activities.base;
 
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import androidx.core.app.NavUtils;
 import androidx.core.app.TaskStackBuilder;
-import androidx.core.content.FileProvider;
 import android.view.Menu;
 import android.view.MenuItem;
 
-import java.io.File;
-
 import javax.inject.Inject;
 
-import butter.droid.BuildConfig;
 import butter.droid.R;
 import butter.droid.base.ButterApplication;
 import butter.droid.base.beaming.BeamManager;
@@ -65,12 +60,7 @@ public class ButterBaseActivity extends TorrentBaseActivity implements BeamManag
             updateManager.setListener(new ButterUpdateManager.Listener() {
                 @Override
                 public void updateAvailable(String updateFile) {
-                    Uri uri = FileProvider.getUriForFile(ButterBaseActivity.this, BuildConfig.APPLICATION_ID + ".provider", new File(updateFile));
-                    Intent installIntent = new Intent(Intent.ACTION_VIEW);
-                    installIntent.setDataAndType(uri, ButterUpdateManager.ANDROID_PACKAGE);
-                    installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(installIntent);
+                    startActivity(ButterUpdateManager.getInstallIntent(ButterBaseActivity.this, updateFile));
                 }
             });
             if (updateManager != null) updateManager.checkUpdatesManually();
