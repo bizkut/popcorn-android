@@ -38,6 +38,8 @@ import butter.droid.base.beaming.BeamManager;
 import butter.droid.base.content.preferences.Prefs;
 import butter.droid.base.manager.updater.ButterUpdateManager;
 import butter.droid.base.manager.updater.DhtManager;
+import butter.droid.base.manager.history.WatchHistory;
+import butter.droid.base.torrent.TorrentCache;
 import butter.droid.base.torrent.TorrentService;
 import butter.droid.base.utils.FileUtils;
 import butter.droid.base.utils.LocaleUtils;
@@ -57,6 +59,8 @@ public class ButterApplication extends Application implements ButterUpdateManage
     ButterUpdateManager updateManager;
     @Inject
     DhtManager dhtManager;
+    @Inject
+    WatchHistory watchHistory;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -76,6 +80,10 @@ public class ButterApplication extends Application implements ButterUpdateManage
         File path = new File(PrefUtils.get(getAppContext(), Prefs.STORAGE_LOCATION, StorageUtils.getIdealCacheDirectory(getAppContext()).toString()));
         File directory = new File(path, "/torrents/");
         return directory.toString();
+    }
+
+    public WatchHistory getWatchHistory() {
+        return watchHistory;
     }
 
     @Override
@@ -121,7 +129,7 @@ public class ButterApplication extends Application implements ButterUpdateManage
         File path = new File(PrefUtils.get(this, Prefs.STORAGE_LOCATION, StorageUtils.getIdealCacheDirectory(this).toString()));
         File directory = new File(path, "/torrents/");
         if (PrefUtils.get(this, Prefs.REMOVE_CACHE, true)) {
-            FileUtils.recursiveDelete(directory);
+            TorrentCache.prune(directory, watchHistory);
             FileUtils.recursiveDelete(new File(path + "/subs"));
         } else {
             File statusFile = new File(directory, "status.json");

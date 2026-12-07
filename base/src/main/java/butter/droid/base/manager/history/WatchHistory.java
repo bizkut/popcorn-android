@@ -71,8 +71,10 @@ public class WatchHistory {
     /**
      * Records how far a stream was watched. Finished titles leave the history; a title watched for less than
      * {@link #MIN_POSITION} doesn't replace what was there.
+     *
+     * @param dataName the name of the stream's data in the torrents folder, or null when not known
      */
-    public synchronized void update(StreamInfo info, long position, long duration) {
+    public synchronized void update(StreamInfo info, String dataName, long position, long duration) {
         Media media = info.getMedia();
         // trailers and links opened directly have no torrent or no media to come back to
         if (media == null || TextUtils.isEmpty(media.imdbId) || TextUtils.isEmpty(info.getTorrentUrl()) || duration <= 0) {
@@ -105,6 +107,7 @@ public class WatchHistory {
         }
         entry.torrentUrl = info.getTorrentUrl();
         entry.torrentFile = info.getTorrentFile();
+        entry.dataName = dataName;
         entry.quality = info.getQuality();
         entry.subtitleLanguage = info.getSubtitleLanguage();
         entry.position = position;
@@ -178,6 +181,8 @@ public class WatchHistory {
         public String torrentFile;
         public String quality;
         public String subtitleLanguage;
+        // the stream's data in the torrents folder, kept so resuming starts from it
+        public String dataName;
         public long position;
         public long duration;
         public long watchedAt;

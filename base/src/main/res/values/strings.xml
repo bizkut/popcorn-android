@@ -99,6 +99,8 @@
     <string name="storage_choose">Choose location</string>
     <string name="not_writable">Location not writable</string>
     <string name="remove_cache">Remove cache on player close</string>
+    <string name="remove_cache_enabled">Enabled: keeps what unfinished titles downloaded, to resume them faster</string>
+    <string name="remove_cache_disabled">Disabled: keeps everything downloaded</string>
     <string name="hw_acceleration">Hardware acceleration</string>
     <string name="hw_automatic">Automatic</string>
     <string name="hw_full">Full</string>

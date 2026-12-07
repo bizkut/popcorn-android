@@ -363,7 +363,10 @@ public abstract class BaseVideoPlayerFragment
     private void recordWatchProgress(long position, long duration) {
         StreamInfo streamInfo = mCallback == null ? null : mCallback.getInfo();
         if (streamInfo != null) {
-            watchHistory.update(streamInfo, position, duration);
+            TorrentService service = mCallback.getService();
+            Torrent torrent = service == null ? null : service.getCurrentTorrent();
+            String dataName = torrent == null ? null : torrent.getSaveLocation().getName();
+            watchHistory.update(streamInfo, dataName, position, duration);
         }
     }
 

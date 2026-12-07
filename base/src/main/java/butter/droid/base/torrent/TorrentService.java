@@ -40,6 +40,7 @@ import com.github.se_bastiaan.torrentstreamserver.TorrentStreamNotInitializedExc
 import com.github.se_bastiaan.torrentstreamserver.TorrentStreamServer;
 import com.sjl.foreground.Foreground;
 
+import java.io.File;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
@@ -87,8 +88,9 @@ public class TorrentService extends Service implements TorrentServerListener {
 
     private TorrentOptions getTorrentOptions() {
         return new TorrentOptions.Builder()
-                .saveLocation(PrefUtils.get(this, Prefs.STORAGE_LOCATION, ButterApplication.getStreamDir()))
-                .removeFilesAfterStop(true)
+                .saveLocation(ButterApplication.getStreamDir())
+                // TorrentCache decides what to delete, keeping what unfinished titles downloaded
+                .removeFilesAfterStop(false)
                 .maxConnections(PrefUtils.get(this, Prefs.LIBTORRENT_CONNECTION_LIMIT, 200))
                 .maxDownloadSpeed(PrefUtils.get(this, Prefs.LIBTORRENT_DOWNLOAD_LIMIT, 0))
                 .maxUploadSpeed(PrefUtils.get(this, Prefs.LIBTORRENT_UPLOAD_LIMIT, 0))
@@ -291,7 +293,10 @@ public class TorrentService extends Service implements TorrentServerListener {
         mTorrentStreamServer.stopStream();
         mIsReady = false;
 
-        Timber.d("Stopped torrent and removed files if possible");
+        if (PrefUtils.get(this, Prefs.REMOVE_CACHE, true)) {
+            TorrentCache.prune(new File(ButterApplication.getStreamDir()), ButterApplication.getAppContext().getWatchHistory());
+        }
+        Timber.d("Stopped torrent");
     }
 
     public boolean isStreaming() {

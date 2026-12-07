@@ -773,7 +773,7 @@ public interface PreferencesHandler {
                         @Override
                         public String get(PrefItem item) {
                             boolean enabled = (boolean) item.getValue();
-                            return enabled ? context.getString(R.string.enabled) : context.getString(R.string.disabled);
+                            return enabled ? context.getString(R.string.remove_cache_enabled) : context.getString(R.string.remove_cache_disabled);
                         }
                     })
                     .build());
