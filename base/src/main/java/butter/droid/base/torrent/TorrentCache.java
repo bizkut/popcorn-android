@@ -31,21 +31,19 @@ import butter.droid.base.utils.FileUtils;
 import timber.log.Timber;
 
 /**
- * Downloaded torrent data. What the most recently watched unfinished titles downloaded stays, so resuming them
- * starts from what's on disk; everything else goes.
+ * Downloaded torrent data. What unfinished titles downloaded stays, so resuming them starts from what's on disk;
+ * everything else goes.
  */
 public final class TorrentCache {
-
-    // unfinished titles whose data is kept
-    private static final int MAX_KEPT = 3;
 
     private TorrentCache() {
     }
 
     /**
-     * Deletes everything in the torrents folder except the data of the {@link #MAX_KEPT} most recent unfinished
-     * titles, newest first, as long as what's kept stays within half of the space the folder could use.
-     * Lists the folder now and deletes on a background thread, so a stream started meanwhile is left alone.
+     * Deletes everything in the torrents folder except the data of the unfinished titles in the watch history,
+     * newest first, as long as what's kept stays within half of the space the folder could use, so new streams
+     * still have room. Lists the folder now and deletes on a background thread, so a stream started meanwhile is
+     * left alone.
      */
     public static void prune(final File directory, WatchHistory history) {
         final File[] items = directory.listFiles();
@@ -63,9 +61,6 @@ public final class TorrentCache {
         final Set<String> kept = new HashSet<>();
         long keptSize = 0;
         for (WatchHistory.Entry entry : history.getEntries()) {
-            if (kept.size() == MAX_KEPT) {
-                break;
-            }
             if (TextUtils.isEmpty(entry.dataName)) {
                 continue;
             }
