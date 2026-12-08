@@ -26,19 +26,24 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import butter.droid.base.content.preferences.Prefs;
 import butter.droid.base.providers.media.models.Episode;
+import butter.droid.base.providers.media.models.Media;
 import butter.droid.base.providers.media.models.Movie;
 import butter.droid.base.providers.subs.SubsProvider;
+import butter.droid.base.subs.VideoRelease;
 import butter.droid.base.utils.PrefUtils;
 import de.timroes.axmlrpc.XMLRPCCallback;
 import de.timroes.axmlrpc.XMLRPCClient;
 import de.timroes.axmlrpc.XMLRPCException;
 import de.timroes.axmlrpc.XMLRPCServerException;
 import okhttp3.OkHttpClient;
+import timber.log.Timber;
 
 public class OpenSubsProvider extends SubsProvider {
 
@@ -304,6 +309,147 @@ public class OpenSubsProvider extends SubsProvider {
     }
 
     @Override
+    public void findForRelease(final Media media, final String language, final VideoRelease release,
+                               final ReleaseCallback callback) {
+        login(new XMLRPCCallback() {
+            @Override
+            public void onResponse(long id, Object result) {
+                removeCall(id);
+                String token = getToken(result);
+                if (token == null) {
+                    callback.onNotFound();
+                    return;
+                }
+                Map<String, String> byFile = new HashMap<>();
+                byFile.put("moviehash", release.hash);
+                byFile.put("moviebytesize", Long.toString(release.size));
+                byFile.put("sublanguageid", "all");
+                long callId = client.callAsync(new XMLRPCCallback() {
+                    @Override
+                    public void onResponse(long id, Object result) {
+                        removeCall(id);
+                        pickForRelease(result, media, language, release, callback);
+                    }
+
+                    @Override
+                    public void onError(long id, XMLRPCException error) {
+                        removeCall(id);
+                        callback.onNotFound();
+                    }
+
+                    @Override
+                    public void onServerError(long id, XMLRPCServerException error) {
+                        removeCall(id);
+                        callback.onNotFound();
+                    }
+                }, "SearchSubtitles", token, new Object[]{byFile, titleQuery(media)});
+                synchronized (ongoingCalls) {
+                    ongoingCalls.add(callId);
+                }
+            }
+
+            @Override
+            public void onError(long id, XMLRPCException error) {
+                removeCall(id);
+                callback.onNotFound();
+            }
+
+            @Override
+            public void onServerError(long id, XMLRPCServerException error) {
+                removeCall(id);
+                callback.onNotFound();
+            }
+        });
+    }
+
+    /**
+     * Picks a subtitle made for the file (found by its hash) first, then one for the most similar release name, then
+     * one by a trusted uploader, then the most downloaded.
+     */
+    @SuppressWarnings("unchecked")
+    private static void pickForRelease(Object result, Media media, String language, VideoRelease release,
+                                       ReleaseCallback callback) {
+        Object data = result instanceof Map ? ((Map) result).get("data") : null;
+        if (!(data instanceof Object[])) {
+            callback.onNotFound();
+            return;
+        }
+        Set<String> releaseWords = words(release.name);
+        String bestUrl = null;
+        boolean bestExact = false;
+        double bestScore = -1;
+        int bestDownloads = -1;
+        for (Object entry : (Object[]) data) {
+            Map<String, String> item = (Map<String, String>) entry;
+            String lang = String.valueOf(item.get("ISO639")).replace("pb", "pt-br");
+            if (!"srt".equals(item.get("SubFormat")) || !language.equals(lang) || !isFor(media, item)) {
+                continue;
+            }
+            boolean exact = "moviehash".equals(item.get("MatchedBy"));
+            double similarity = similarity(releaseWords, words(item.get("MovieReleaseName") + " " + item.get("SubFileName")));
+            double score = (exact ? 1000 : 0) + 400 * similarity + ("trusted".equals(item.get("UserRank")) ? 100 : 0);
+            int downloads = parseInt(item.get("SubDownloadsCnt"));
+            if (score > bestScore || (score == bestScore && downloads > bestDownloads)) {
+                bestUrl = item.get("SubDownloadLink").replace(".gz", ".srt");
+                bestExact = exact;
+                bestScore = score;
+                bestDownloads = downloads;
+            }
+        }
+        if (bestUrl == null) {
+            callback.onNotFound();
+        } else {
+            Timber.i("Subtitle for %s: %s, score %.0f", release.name, bestExact ? "made for this file" : "closest release", bestScore);
+            callback.onFound(bestUrl, bestExact);
+        }
+    }
+
+    /**
+     * @return whether a search result belongs to this movie, or to this episode of the show
+     */
+    private static boolean isFor(Media media, Map<String, String> item) {
+        int imdb = parseInt(media.imdbId.replace("tt", ""));
+        if (media instanceof Episode) {
+            Episode episode = (Episode) media;
+            return parseInt(item.get("SeriesIMDBParent")) == imdb
+                    && parseInt(item.get("SeriesSeason")) == episode.season
+                    && parseInt(item.get("SeriesEpisode")) == episode.episode;
+        }
+        return parseInt(item.get("IDMovieImdb")) == imdb;
+    }
+
+    /**
+     * @return how many of the words two release names have in common, from 0 to 1
+     */
+    private static double similarity(Set<String> a, Set<String> b) {
+        if (a.isEmpty() || b.isEmpty()) return 0;
+        Set<String> common = new HashSet<>(a);
+        common.retainAll(b);
+        Set<String> all = new HashSet<>(a);
+        all.addAll(b);
+        return (double) common.size() / all.size();
+    }
+
+    private static Set<String> words(String name) {
+        Set<String> words = new HashSet<>();
+        for (String word : String.valueOf(name).toLowerCase(Locale.US).split("[^a-z0-9]+")) {
+            // "srt", "mkv" and the like say nothing about the release
+            if (word.length() > 1 && !word.equals("srt") && !word.equals("mkv") && !word.equals("mp4")) {
+                words.add(word);
+            }
+        }
+        return words;
+    }
+
+    private static int parseInt(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    @Override
     public void cancel() {
         super.cancel();
 
@@ -366,35 +512,27 @@ public class OpenSubsProvider extends SubsProvider {
     }
 
     /**
-     * @param episode  Episode
-     * @param token    Login token
-     * @param callback XML RPC callback callback
+     * Searches the subtitles of a movie or an episode, in all languages.
      */
-    private void search(Episode episode, String token, XMLRPCCallback callback) {
-        Map<String, String> option = new HashMap<>();
-        option.put("imdbid", episode.imdbId.replace("tt", ""));
-        option.put("season", String.format(Locale.US, "%d", episode.season));
-        option.put("episode", String.format(Locale.US, "%d", episode.episode));
-        option.put("sublanguageid", "all");
-        long callId = client.callAsync(callback, "SearchSubtitles", token, new Object[]{option});
+    private void search(Media media, String token, XMLRPCCallback callback) {
+        long callId = client.callAsync(callback, "SearchSubtitles", token, new Object[]{titleQuery(media)});
         synchronized (ongoingCalls) {
             ongoingCalls.add(callId);
         }
     }
 
     /**
-     * @param movie  Movie
-     * @param token    Login token
-     * @param callback XML RPC callback callback
+     * @return the search for a movie, or for one episode of a show, by its IMDb id
      */
-    private void search(Movie movie, String token, XMLRPCCallback callback) {
+    private static Map<String, String> titleQuery(Media media) {
         Map<String, String> option = new HashMap<>();
-        option.put("imdbid", movie.imdbId.replace("tt", ""));
-        option.put("sublanguageid", "all");
-        long callId = client.callAsync(callback, "SearchSubtitles", token, new Object[]{option});
-        synchronized (ongoingCalls) {
-            ongoingCalls.add(callId);
+        option.put("imdbid", media.imdbId.replace("tt", ""));
+        if (media instanceof Episode) {
+            option.put("season", String.format(Locale.US, "%d", ((Episode) media).season));
+            option.put("episode", String.format(Locale.US, "%d", ((Episode) media).episode));
         }
+        option.put("sublanguageid", "all");
+        return option;
     }
 
     private static String getToken(Object result) {

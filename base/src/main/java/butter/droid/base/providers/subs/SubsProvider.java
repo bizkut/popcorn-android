@@ -39,6 +39,7 @@ import butter.droid.base.providers.media.models.Movie;
 import butter.droid.base.subs.FormatASS;
 import butter.droid.base.subs.FormatSRT;
 import butter.droid.base.subs.TimedTextObject;
+import butter.droid.base.subs.VideoRelease;
 import butter.droid.base.utils.FileUtils;
 import butter.droid.base.utils.PrefUtils;
 import butter.droid.base.utils.StorageUtils;
@@ -67,6 +68,8 @@ public abstract class SubsProvider extends BaseProvider {
     }
 
     /**
+     * Downloads the media's subtitle in this language, as found when the media was loaded.
+     *
      * @param media        Media data
      * @param languageCode Code of language
      * @param callback     Network callback
@@ -74,20 +77,28 @@ public abstract class SubsProvider extends BaseProvider {
      */
     public Call download(final Media media, final String languageCode, final okhttp3.Callback callback) {
         if (media.subtitles != null && media.subtitles.containsKey(languageCode)) {
-            try {
-                Request request = new Request.Builder().url(media.subtitles.get(languageCode)).build();
-                Call call = client.newCall(request);
+            File srtPath = new File(getStorageLocation(context), media.videoId + "-" + languageCode + ".srt");
+            return download(media.subtitles.get(languageCode), srtPath, languageCode, callback);
+        }
+        callback.onFailure(null, new IOException("Wrong media"));
+        return null;
+    }
 
-                final File subsDirectory = getStorageLocation(context);
-                final String fileName = media.videoId + "-" + languageCode;
-                final File srtPath = new File(subsDirectory, fileName + ".srt");
+    /**
+     * Downloads a subtitle and saves it as SRT, unless that file is already there.
+     */
+    public Call download(String url, final File srtPath, final String languageCode, final okhttp3.Callback callback) {
+        final File subsDirectory = srtPath.getParentFile();
+        try {
+            Request request = new Request.Builder().url(url).build();
+            Call call = client.newCall(request);
 
-                if (srtPath.exists()) {
-                    callback.onResponse(null, null);
-                    return call;
-                }
+            if (srtPath.exists()) {
+                callback.onResponse(null, null);
+                return call;
+            }
 
-                call.enqueue(new okhttp3.Callback() {
+            call.enqueue(new okhttp3.Callback() {
                     @Override
                     public void onFailure(Call call, IOException e) {
                         callback.onFailure(call, e);
@@ -137,14 +148,13 @@ public abstract class SubsProvider extends BaseProvider {
                             callback.onFailure(call, new IOException("Unknown error"));
                         }
                     }
-                });
+            });
 
-                return call;
-            } catch (RuntimeException | IOException e) {
-                e.printStackTrace();
-            }
+            return call;
+        } catch (RuntimeException | IOException e) {
+            Timber.w(e, "Couldn't download %s", url);
         }
-        callback.onFailure(null, new IOException("Wrong media"));
+        callback.onFailure(null, new IOException("Wrong subtitle link"));
         return null;
     }
 
@@ -225,9 +235,25 @@ public abstract class SubsProvider extends BaseProvider {
 
     public abstract void getList(Episode episode, Callback callback);
 
+    /**
+     * Finds the subtitle in this language best suited to the exact video file: one made for it, or else one for the
+     * most similar release.
+     */
+    public abstract void findForRelease(Media media, String language, VideoRelease release, ReleaseCallback callback);
+
     public interface Callback {
         void onSuccess(Map<String, String> items);
 
         void onFailure(Exception e);
+    }
+
+    public interface ReleaseCallback {
+        /**
+         * @param url         the subtitle to download
+         * @param exactRelease whether it was made for this very file
+         */
+        void onFound(String url, boolean exactRelease);
+
+        void onNotFound();
     }
 }

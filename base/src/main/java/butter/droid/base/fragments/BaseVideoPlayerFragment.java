@@ -25,6 +25,8 @@ import android.graphics.PorterDuff;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import android.text.TextUtils;
@@ -71,6 +73,7 @@ import butter.droid.base.providers.subs.SubsProvider;
 import butter.droid.base.subs.Caption;
 import butter.droid.base.subs.SubtitleDownloader;
 import butter.droid.base.subs.TimedTextObject;
+import butter.droid.base.subs.VideoRelease;
 import butter.droid.base.torrent.StreamInfo;
 import butter.droid.base.torrent.TorrentService;
 import butter.droid.base.utils.FragmentUtil;
@@ -95,6 +98,9 @@ public abstract class BaseVideoPlayerFragment
 
     public static final String RESUME_POSITION = "resume_position";
     private static final int SUBTITLE_MINIMUM_SIZE = 10;
+    // how long subtitles wait for the torrent service, to find them by the exact file streamed
+    private static final int SERVICE_WAIT_ATTEMPTS = 20;
+    private static final int SERVICE_WAIT_MS = 250;
 
     private LibVLC mLibVLC;
     private MediaPlayer mMediaPlayer;
@@ -119,6 +125,7 @@ public abstract class BaseVideoPlayerFragment
     private TimedTextObject mSubs;
     private Caption mLastSub = null;
     private File mSubsFile = null;
+    private final Handler mSubtitleHandler = new Handler(Looper.getMainLooper());
 
     private boolean mEnded = false;
     private boolean mSeeking = false;
@@ -266,6 +273,7 @@ public abstract class BaseVideoPlayerFragment
         if (mCallback.getService() != null) {
             mCallback.getService().removeListener(this);
         }
+        mSubtitleHandler.removeCallbacksAndMessages(null);
     }
 
     public void onMediaReady() {
@@ -623,13 +631,41 @@ public abstract class BaseVideoPlayerFragment
     }
 
     private void loadOrDownloadSubtitle() {
+        loadOrDownloadSubtitle(0);
+    }
+
+    /**
+     * @param attempt how many times it already waited for the torrent service, which the player connects to after
+     *                it starts
+     */
+    private void loadOrDownloadSubtitle(final int attempt) {
         if (mMedia == null) throw new NullPointerException("Media is not available");
         if (mCurrentSubsLang.equals(SubsProvider.SUBTITLE_LANGUAGE_NONE)) return;
+
+        TorrentService service = mCallback.getService();
+        if (service == null && attempt < SERVICE_WAIT_ATTEMPTS) {
+            mSubtitleHandler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!FragmentUtil.isNotAdded(BaseVideoPlayerFragment.this)) {
+                        loadOrDownloadSubtitle(attempt + 1);
+                    }
+                }
+            }, SERVICE_WAIT_MS);
+            return;
+        }
 
         SubtitleDownloader subtitleDownloader = new SubtitleDownloader(
                 providerManager.getCurrentSubsProvider(),
                 getActivity(), mCallback.getInfo(), mCurrentSubsLang);
         subtitleDownloader.setSubtitleDownloaderListener(this);
+
+        // a subtitle made for this very file is timed for it; one for the closest release name usually is too
+        VideoRelease release = VideoRelease.of(service == null ? null : service.getCurrentTorrent());
+        if (release != null) {
+            subtitleDownloader.downloadForRelease(release);
+            return;
+        }
 
         try {
             mSubsFile = SubtitleDownloader.getDownloadedSubtitleFile(getActivity(), mMedia, mCurrentSubsLang);

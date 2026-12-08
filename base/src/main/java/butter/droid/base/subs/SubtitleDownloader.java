@@ -54,6 +54,43 @@ public class SubtitleDownloader {
         });
     }
 
+    /**
+     * Gets the subtitle best suited to the exact video file being played, kept apart from those of other releases,
+     * or the one found with the media when OpenSubtitles has nothing better.
+     */
+    public void downloadForRelease(@NonNull VideoRelease release) {
+        if (listenerReference == null) throw new IllegalArgumentException("listener must not null. Call setSubtitleDownloaderListener() to sets one");
+        Context context = contextReference.get();
+        if (context == null) return;
+        final File releaseFile = new File(SubsProvider.getStorageLocation(context),
+                media.videoId + "-" + subtitleLanguage + "-" + release.hash + ".srt");
+        if (releaseFile.exists()) {
+            parseSubtitle(releaseFile);
+            return;
+        }
+        subsProvider.findForRelease(media, subtitleLanguage, release, new SubsProvider.ReleaseCallback() {
+            @Override
+            public void onFound(String url, boolean exactRelease) {
+                subsProvider.download(url, releaseFile, subtitleLanguage, new Callback() {
+                    @Override
+                    public void onFailure(Call call, IOException e) {
+                        downloadSubtitle();
+                    }
+
+                    @Override
+                    public void onResponse(Call call, Response response) {
+                        parseSubtitle(releaseFile);
+                    }
+                });
+            }
+
+            @Override
+            public void onNotFound() {
+                downloadSubtitle();
+            }
+        });
+    }
+
     public void parseSubtitle(@NonNull File subtitleFile) {
         if (listenerReference == null) throw new IllegalArgumentException("listener must not null. Call setSubtitleDownloaderListener() to sets one");
         if (listenerReference.get() == null) return;
