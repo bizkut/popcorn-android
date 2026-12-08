@@ -32,6 +32,7 @@ import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.OnActionClickedListener;
 import androidx.leanback.widget.PresenterSelector;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -41,6 +42,7 @@ import java.util.TreeMap;
 
 import javax.inject.Inject;
 
+import butter.droid.base.content.preferences.DefaultQuality;
 import butter.droid.base.content.preferences.Prefs;
 import butter.droid.base.manager.provider.ProviderManager;
 import butter.droid.base.providers.media.MediaProvider;
@@ -186,16 +188,20 @@ public class TVShowDetailsFragment extends TVBaseDetailsFragment
         return (Show) getMediaItem();
     }
 
-    @SuppressWarnings("unchecked")
     private void showTorrentsDialog(final Episode episode, final Map<String, Media.Torrent> torrents) {
-        ArrayList<String> choices = new ArrayList<>(torrents.keySet());
-        final ArrayList torrent = new ArrayList(torrents.entrySet());
+        // the best-shared watchable quality first, each with how many share it
+        final List<String> qualities = DefaultQuality.recommendedFirst(getActivity(), torrents);
+        CharSequence[] choices = new CharSequence[qualities.size()];
+        for (int i = 0; i < choices.length; i++) {
+            choices[i] = DefaultQuality.describe(getActivity(), qualities.get(i), torrents.get(qualities.get(i)));
+        }
         new AlertDialog.Builder(getActivity())
                 .setTitle(getString(R.string.choose_quality))
-                .setSingleChoiceItems(choices.toArray(new CharSequence[choices.size()]), 0, new DialogInterface.OnClickListener() {
+                .setSingleChoiceItems(choices, 0, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        onTorrentSelected(episode, (Map.Entry<String, Media.Torrent>) torrent.get(which));
+                        String quality = qualities.get(which);
+                        onTorrentSelected(episode, new AbstractMap.SimpleEntry<>(quality, torrents.get(quality)));
                         dialog.dismiss();
                     }
                 }).show();

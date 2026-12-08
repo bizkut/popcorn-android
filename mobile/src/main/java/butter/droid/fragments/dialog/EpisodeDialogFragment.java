@@ -264,7 +264,7 @@ public class EpisodeDialogFragment extends DialogFragment {
         SortUtils.sortQualities(qualities);
         mQuality.setData(qualities);
 
-        String quality = DefaultQuality.get(mActivity, Arrays.asList(qualities));
+        String quality = DefaultQuality.get(mActivity, mEpisode.torrents);
         int qualityIndex = Arrays.asList(qualities).indexOf(quality);
         mSelectedQuality = quality;
         mQuality.setText(mSelectedQuality);

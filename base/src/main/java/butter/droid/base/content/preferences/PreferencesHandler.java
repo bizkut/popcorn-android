@@ -148,7 +148,7 @@ public interface PreferencesHandler {
                     .setTitleResource(R.string.quality)
                     .setPreferenceKey(Prefs.QUALITY_DEFAULT)
                     .hasNext(true)
-                    .setDefaultValue("720p")
+                    .setDefaultValue(DefaultQuality.PREFERRED_DEFAULT)
                     .setOnClickListener(new PrefItem.OnClickListener() {
                         @Override
                         public void onClick(final PrefItem item) {

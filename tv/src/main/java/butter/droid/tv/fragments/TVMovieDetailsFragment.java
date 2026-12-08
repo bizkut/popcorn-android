@@ -37,6 +37,7 @@ import java.util.Map;
 import javax.inject.Inject;
 
 import butter.droid.base.ButterApplication;
+import butter.droid.base.content.preferences.DefaultQuality;
 import butter.droid.base.content.preferences.Prefs;
 import butter.droid.base.manager.provider.ProviderManager;
 import butter.droid.base.manager.youtube.YouTubeManager;
@@ -115,20 +116,19 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
 			Map<String, Media.Torrent> torrents = movie.torrents.get(locale);
 			if (torrents == null) torrents = movie.torrents.get("en");
 			if (torrents == null) torrents = movie.torrents.isEmpty() ? new HashMap<String, Media.Torrent>() : movie.torrents.values().iterator().next();
-			List<String> qualities = new ArrayList<>(torrents.keySet());
+			// the best-shared watchable quality first, each with how many share it, so a dead torrent shows
+			List<String> qualities = DefaultQuality.recommendedFirst(getActivity(), torrents);
 
 			if (movie.trailer != null) {
 				addAction(new TrailerAction(qualities.size() + 1, getResources().getString(R.string.watch),
 						getResources().getString(R.string.trailer)));
 			}
 
-			for (String quality : qualities) {
-
+			for (int i = 0; i < qualities.size(); i++) {
+				String quality = qualities.get(i);
 				Media.Torrent torrent = torrents.get(quality);
-
-				//add action
-				addAction(new WatchAction((long) qualities.indexOf(quality), getResources().getString(
-						R.string.watch), quality, torrent));
+				addAction(new WatchAction(i, getResources().getString(R.string.watch), quality,
+						DefaultQuality.describe(getActivity(), quality, torrent), torrent));
 			}
 		}
 	}
@@ -152,7 +152,7 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
                         getMovieItem(),
 						torrent.getUrl(),
 						subtitleLanguage,
-                        action.getLabel2().toString());
+                        action.getQuality());
 
                 TVStreamLoadingActivity.startActivity(getActivity(), info);
             }
@@ -175,11 +175,17 @@ public class TVMovieDetailsFragment extends TVBaseDetailsFragment implements Med
 
 	public static class WatchAction extends androidx.leanback.widget.Action {
 
+		private final String mQuality;
 		private Media.Torrent mTorrent;
 
-		public WatchAction(long id, CharSequence label, CharSequence label2, Media.Torrent torrent) {
+		public WatchAction(long id, CharSequence label, String quality, CharSequence label2, Media.Torrent torrent) {
 			super(id, label, label2);
+			this.mQuality = quality;
 			this.mTorrent = torrent;
+		}
+
+		public String getQuality() {
+			return mQuality;
 		}
 
 		public Media.Torrent getTorrent() {

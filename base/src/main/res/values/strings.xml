@@ -408,4 +408,8 @@ By using \'Popcorn Time\' or accessing this site you affirm that you are either 
         <item quantity="one">%d min left</item>
         <item quantity="other">%d min left</item>
     </plurals>
+    <plurals name="quality_seeders">
+        <item quantity="one">%1$s · %2$,d seeder</item>
+        <item quantity="other">%1$s · %2$,d seeders</item>
+    </plurals>
 </resources>
