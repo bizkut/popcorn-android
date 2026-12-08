@@ -53,6 +53,8 @@ public class VideoPlayerActivity extends ButterBaseActivity implements VideoPlay
     private StreamInfo mStreamInfo;
     private String mTitle = "";
     private Long mResumePosition;
+    // leaving the player stops the stream once the player saved where it was, so that data is kept for resuming
+    private boolean mStopStreamOnStop = false;
 
     public static Intent startActivity(Context context, @NonNull StreamInfo info) {
         return startActivity(context, info, 0);
@@ -215,6 +217,14 @@ public class VideoPlayerActivity extends ButterBaseActivity implements VideoPlay
     }
 
     @Override
+    protected void onStop() {
+        if (mStopStreamOnStop && mService != null) {
+            mService.stopStreaming();
+        }
+        super.onStop();
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case android.R.id.home:
@@ -233,8 +243,7 @@ public class VideoPlayerActivity extends ButterBaseActivity implements VideoPlay
         OptionDialogFragment.show(getSupportFragmentManager(), getString(R.string.leave_videoplayer_title), String.format(getString(R.string.leave_videoplayer_message), mTitle), getString(android.R.string.yes), getString(android.R.string.no), new OptionDialogFragment.Listener() {
             @Override
             public void onSelectionPositive() {
-                if (mService != null)
-                    mService.stopStreaming();
+                mStopStreamOnStop = true;
                 finish();
             }
 
