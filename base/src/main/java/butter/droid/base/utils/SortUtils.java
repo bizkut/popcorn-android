@@ -31,7 +31,7 @@ public class SortUtils {
                     int q2 = Integer.parseInt(rhs.substring(rhs.contains("-") ? rhs.indexOf("- ") + 2 : 0, rhs.indexOf('p')));
                     if (q1 < q2) {
                         return 1;
-                    } else if (q1 < q2) {
+                    } else if (q1 > q2) {
                         return -1;
                     } else {
                         return 0;
