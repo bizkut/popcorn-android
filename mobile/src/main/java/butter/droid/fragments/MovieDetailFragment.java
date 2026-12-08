@@ -121,6 +121,10 @@ public class MovieDetailFragment extends BaseDetailFragment {
         String language = PrefUtils.get(getActivity(), Prefs.LOCALE, ButterApplication.getSystemLanguage());
         String content_language = PrefUtils.get(getActivity(), Prefs.CONTENT_LOCALE, language);
         mContentLocale = LocaleUtils.toLocale(content_language).getLanguage();
+        // the API may have no torrents in the content language
+        if (sMovie != null && !sMovie.torrents.containsKey(mContentLocale) && !sMovie.torrents.isEmpty()) {
+            mContentLocale = sMovie.torrents.containsKey("en") ? "en" : sMovie.torrents.keySet().iterator().next();
+        }
 
         if(sMovie != null) {
 
