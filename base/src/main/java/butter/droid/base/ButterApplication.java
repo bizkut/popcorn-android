@@ -18,10 +18,12 @@
 package butter.droid.base;
 
 import android.app.Application;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.content.res.Configuration;
 import androidx.multidex.MultiDex;
 import androidx.core.app.NotificationCompat;
@@ -49,6 +51,8 @@ import butter.droid.base.utils.VersionUtils;
 import timber.log.Timber;
 
 public class ButterApplication extends Application implements ButterUpdateManager.Listener {
+
+    private static final String UPDATE_CHANNEL_ID = "updates";
 
     private static String sDefSystemLanguage;
     private static ButterApplication sThis;
@@ -147,10 +151,15 @@ public class ButterApplication extends Application implements ButterUpdateManage
     @Override
     public void updateAvailable(String updateFile) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        // Android 8 and later show nothing for a notification without a channel
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(new NotificationChannel(UPDATE_CHANNEL_ID, getString(R.string.update_available),
+                    NotificationManager.IMPORTANCE_DEFAULT));
+        }
 
         if (updateFile.length() > 0) {
             Intent notificationIntent = ButterUpdateManager.getInstallIntent(this, updateFile);
-            NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(this)
+            NotificationCompat.Builder notificationBuilder = new NotificationCompat.Builder(this, UPDATE_CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notif_logo)
                     .setContentTitle(getString(R.string.update_available))
                     .setContentText(getString(R.string.press_install))
