@@ -78,4 +78,10 @@
 	<!-- Per the design guidelines, navigation drawers should be between 240dp and 320dp:
      https://developer.android.com/design/patterns/navigation-drawer.html -->
 	<dimen name="nav_drawer_width">304dp</dimen>
+
+	<!-- Recently Watched cards: a 16:9 backdrop -->
+	<dimen name="resume_card_width">160dp</dimen>
+	<dimen name="resume_card_image_height">90dp</dimen>
+	<dimen name="resume_card_progress_height">3dp</dimen>
+	<dimen name="resume_card_spacing">8dp</dimen>
 </resources>

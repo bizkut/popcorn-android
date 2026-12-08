@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Recently Watched card: backdrop with how far it was watched, the title, and the time left -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="@dimen/resume_card_width"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="@dimen/resume_card_spacing"
+    android:layout_marginRight="@dimen/resume_card_spacing"
+    android:background="?attr/selectableItemBackground"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/resume_card_image_height"
+        android:background="@color/bg_dark">
+
+        <ImageView
+            android:id="@+id/resume_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+
+        <ProgressBar
+            android:id="@+id/resume_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/resume_card_progress_height"
+            android:layout_gravity="bottom"
+            android:max="1000"
+            android:progressDrawable="@drawable/watch_progress" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/resume_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@android:color/white"
+        android:textSize="14sp"
+        tools:text="Crime 101" />
+
+    <TextView
+        android:id="@+id/resume_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@android:color/white"
+        android:alpha="0.7"
+        android:textSize="12sp"
+        tools:text="S1:E2 · 95 min left" />
+</LinearLayout>

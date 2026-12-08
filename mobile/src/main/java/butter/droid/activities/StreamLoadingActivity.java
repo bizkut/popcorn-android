@@ -37,13 +37,20 @@ import butter.droid.fragments.StreamLoadingFragment;
 public class StreamLoadingActivity extends ButterBaseActivity implements StreamLoadingFragment.FragmentListener {
 
     public final static String EXTRA_INFO = "mInfo";
+    // where to start playing, in ms, when carrying on from Recently Watched
+    public final static String EXTRA_RESUME_POSITION = "resume_position";
 
     private StreamInfo mInfo;
     private StreamLoadingFragment mFragment;
 
     public static Intent startActivity(Activity activity, StreamInfo info) {
+        return startActivity(activity, info, 0);
+    }
+
+    public static Intent startActivity(Activity activity, StreamInfo info, long resumePosition) {
         Intent i = new Intent(activity, StreamLoadingActivity.class);
         i.putExtra(EXTRA_INFO, info);
+        i.putExtra(EXTRA_RESUME_POSITION, resumePosition);
         activity.startActivity(i);
         return i;
     }

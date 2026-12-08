@@ -34,6 +34,8 @@ import androidx.core.content.ContextCompat;
 import androidx.viewpager.widget.ViewPager;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.appcompat.widget.Toolbar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -44,6 +46,7 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.HashMap;
+import java.util.List;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -55,9 +58,11 @@ import butter.droid.BuildConfig;
 import butter.droid.MobileButterApplication;
 import butter.droid.R;
 import butter.droid.activities.base.ButterBaseActivity;
+import butter.droid.adapters.ContinueWatchingAdapter;
 import butter.droid.base.beaming.BeamManager;
 import butter.droid.base.beaming.BeamPlayerNotificationService;
 import butter.droid.base.content.preferences.Prefs;
+import butter.droid.base.manager.history.WatchHistory;
 import butter.droid.base.manager.provider.ProviderManager;
 import butter.droid.base.manager.youtube.YouTubeManager;
 import butter.droid.base.providers.media.models.Movie;
@@ -83,6 +88,8 @@ public class MainActivity extends ButterBaseActivity implements ProviderManager.
     ProviderManager providerManager;
     @Inject
     YouTubeManager youTubeManager;
+    @Inject
+    WatchHistory watchHistory;
 
     @BindView(R.id.toolbar)
     Toolbar mToolbar;
@@ -91,8 +98,13 @@ public class MainActivity extends ButterBaseActivity implements ProviderManager.
     @Nullable
     @BindView(R.id.tabs)
     TabLayout mTabs;
+    @BindView(R.id.recently_watched)
+    View mRecentlyWatched;
+    @BindView(R.id.recently_watched_list)
+    RecyclerView mRecentlyWatchedList;
 
     private NavigationDrawerFragment mNavigationDrawerFragment;
+    private ContinueWatchingAdapter mRecentlyWatchedAdapter;
 
     @SuppressLint("MissingSuperCall")
     @Override
@@ -143,6 +155,16 @@ public class MainActivity extends ButterBaseActivity implements ProviderManager.
 
         mNavigationDrawerFragment.initialise(mNavigationDrawerContainer, drawerLayout);
 
+        mRecentlyWatchedAdapter = new ContinueWatchingAdapter(new ContinueWatchingAdapter.OnEntryClickListener() {
+            @Override
+            public void onEntryClick(WatchHistory.Entry entry) {
+                // a few seconds before where it stopped, to pick the story up again
+                StreamLoadingActivity.startActivity(MainActivity.this, entry.toStreamInfo(), Math.max(0, entry.position - 5000));
+            }
+        });
+        mRecentlyWatchedList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        mRecentlyWatchedList.setAdapter(mRecentlyWatchedAdapter);
+
         if (savedInstanceState != null) {
             return;
         }
@@ -169,6 +191,10 @@ public class MainActivity extends ButterBaseActivity implements ProviderManager.
         BeamPlayerNotificationService.cancelNotification();
 
         providerManager.addProviderListener(this);
+
+        List<WatchHistory.Entry> entries = watchHistory.getEntries();
+        mRecentlyWatchedAdapter.setEntries(entries);
+        mRecentlyWatched.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     @Override

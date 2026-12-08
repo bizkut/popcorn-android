@@ -86,16 +86,12 @@ public class WatchProgressPresenter extends Presenter {
         Context context = cardView.getContext();
 
         cardView.setTitleText(entry.title);
-        long minutesLeft = Math.max(1, (entry.duration - entry.position) / 60000);
-        String left = context.getResources().getQuantityString(R.plurals.minutes_left, (int) minutesLeft, (int) minutesLeft);
-        cardView.setContentText(entry.show
-                ? context.getString(R.string.episode_number, entry.season, entry.episode) + " · " + left
-                : left);
+        cardView.setContentText(entry.describe(context));
 
         ProgressBar progress = cardView.findViewById(R.id.watch_progress);
-        progress.setProgress((int) (entry.position * PROGRESS_MAX / entry.duration));
+        progress.setProgress(entry.progress(PROGRESS_MAX));
 
-        String image = TextUtils.isEmpty(entry.headerImage) ? entry.image : entry.headerImage;
+        String image = entry.cardImage();
         if (TextUtils.isEmpty(image)) {
             cardView.getMainImageView().setImageResource(R.drawable.placeholder_inset);
         } else {

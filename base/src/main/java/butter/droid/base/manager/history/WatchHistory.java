@@ -33,6 +33,7 @@ import java.util.List;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
+import butter.droid.base.R;
 import butter.droid.base.providers.media.models.Episode;
 import butter.droid.base.providers.media.models.Media;
 import butter.droid.base.providers.media.models.Movie;
@@ -186,6 +187,32 @@ public class WatchHistory {
         public long position;
         public long duration;
         public long watchedAt;
+
+        /**
+         * What a card says under the title: the episode, if any, and the time left.
+         */
+        @JsonIgnore
+        public String describe(Context context) {
+            int minutesLeft = (int) Math.max(1, (duration - position) / 60000);
+            String left = context.getResources().getQuantityString(R.plurals.minutes_left, minutesLeft, minutesLeft);
+            return show ? context.getString(R.string.episode_number, season, episode) + " · " + left : left;
+        }
+
+        /**
+         * @return how far it was watched, from 0 to {@code max}
+         */
+        @JsonIgnore
+        public int progress(int max) {
+            return (int) (position * max / duration);
+        }
+
+        /**
+         * @return the backdrop, or the poster when there's none
+         */
+        @JsonIgnore
+        public String cardImage() {
+            return TextUtils.isEmpty(headerImage) ? image : headerImage;
+        }
 
         /**
          * What to stream to carry on watching, at {@link #position}.

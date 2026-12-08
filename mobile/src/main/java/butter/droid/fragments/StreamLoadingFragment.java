@@ -42,6 +42,7 @@ import java.text.DecimalFormat;
 import butter.droid.MobileButterApplication;
 import butter.droid.R;
 import butter.droid.activities.BeamPlayerActivity;
+import butter.droid.activities.StreamLoadingActivity;
 import butter.droid.activities.VideoPlayerActivity;
 import butter.droid.base.beaming.BeamManager;
 import butter.droid.base.content.preferences.DefaultPlayer;
@@ -233,12 +234,13 @@ public class StreamLoadingFragment extends BaseStreamLoadingFragment {
     protected void startPlayerActivity(String location, int resumePosition) {
         if (!FragmentUtil.isNotAdded(this) && !mPlayerStarted) {
             mStreamInfo.setVideoLocation(location);
+            long resumeFrom = getActivity().getIntent().getLongExtra(StreamLoadingActivity.EXTRA_RESUME_POSITION, resumePosition);
             if (BeamManager.getInstance(mContext).isConnected()) {
-                BeamPlayerActivity.startActivity(mContext, mStreamInfo, resumePosition);
+                BeamPlayerActivity.startActivity(mContext, mStreamInfo, resumeFrom);
             } else {
                 mPlayingExternal = DefaultPlayer.start(mStreamInfo.getMedia(), mStreamInfo.getSubtitleLanguage(), location);
                 if (!mPlayingExternal) {
-                    VideoPlayerActivity.startActivity(mContext, mStreamInfo, resumePosition);
+                    VideoPlayerActivity.startActivity(mContext, mStreamInfo, resumeFrom);
                 }
             }
 

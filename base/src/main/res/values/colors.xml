@@ -22,4 +22,7 @@
     <color name="good_health">#C9D400</color>
     <color name="excellent_health">#5ABA00</color>
     <color name="unknown_health">#696969</color>
+    <color name="watch_progress">#FFE50914</color>
+    <color name="watch_progress_track">#59FFFFFF</color>
+
 </resources>

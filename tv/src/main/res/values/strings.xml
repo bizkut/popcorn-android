@@ -76,11 +76,5 @@
     <string name="number_input_range">From %1$d to %2$d</string>
     <string name="remote_page_logs">App logs, for troubleshooting</string>
     <string name="remote_page_logs_download">Download</string>
-    <string name="recently_watched">Recently Watched</string>
-    <string name="episode_number">S%1$d:E%2$d</string>
-    <plurals name="minutes_left">
-        <item quantity="one">%d min left</item>
-        <item quantity="other">%d min left</item>
-    </plurals>
 
 </resources>
