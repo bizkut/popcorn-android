@@ -236,8 +236,7 @@ public abstract class SubsProvider extends BaseProvider {
     public abstract void getList(Episode episode, Callback callback);
 
     /**
-     * Finds the subtitle in this language best suited to the exact video file: one made for it, or else one for the
-     * most similar release.
+     * Finds the subtitle in this language best suited to the exact video file: the one for the most similar release.
      */
     public abstract void findForRelease(Media media, String language, VideoRelease release, ReleaseCallback callback);
 
@@ -249,10 +248,9 @@ public abstract class SubsProvider extends BaseProvider {
 
     public interface ReleaseCallback {
         /**
-         * @param url         the subtitle to download
-         * @param exactRelease whether it was made for this very file
+         * @param url the subtitle to download
          */
-        void onFound(String url, boolean exactRelease);
+        void onFound(String url);
 
         void onNotFound();
     }

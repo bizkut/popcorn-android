@@ -50,6 +50,8 @@ public class OpenSubsProvider extends SubsProvider {
     // over https, as the login carries the account's password hash
     static final String API_URL = "https://api.opensubtitles.org/xml-rpc";
     static final String USER_AGENT = "Popcorn Time NodeJS";//"Popcorn Time Android v1";
+    // share of words a subtitle's release name has in common with the file's for them to be the same release
+    private static final double SAME_RELEASE = 0.8;
 
     private final Context context;
     private final XMLRPCClient client;
@@ -363,8 +365,10 @@ public class OpenSubsProvider extends SubsProvider {
     }
 
     /**
-     * Picks a subtitle made for the file (found by its hash) first, then one for the most similar release name, then
-     * one by a trusted uploader, then the most downloaded.
+     * Picks, in this order: a subtitle for a release named like the file, as timings follow the release (source, cut,
+     * frame rate); else one OpenSubtitles links to the file's hash, which its users teach it, so not always right
+     * (Crime 101's BONE release is linked to subtitles for another release, 29 s off); else the most similar release
+     * name; then trusted uploaders, then downloads.
      */
     @SuppressWarnings("unchecked")
     private static void pickForRelease(Object result, Media media, String language, VideoRelease release,
@@ -375,8 +379,7 @@ public class OpenSubsProvider extends SubsProvider {
             return;
         }
         Set<String> releaseWords = words(release.name);
-        String bestUrl = null;
-        boolean bestExact = false;
+        Map<String, String> best = null;
         double bestScore = -1;
         int bestDownloads = -1;
         for (Object entry : (Object[]) data) {
@@ -385,22 +388,24 @@ public class OpenSubsProvider extends SubsProvider {
             if (!"srt".equals(item.get("SubFormat")) || !language.equals(lang) || !isFor(media, item)) {
                 continue;
             }
-            boolean exact = "moviehash".equals(item.get("MatchedBy"));
             double similarity = similarity(releaseWords, words(item.get("MovieReleaseName") + " " + item.get("SubFileName")));
-            double score = (exact ? 1000 : 0) + 400 * similarity + ("trusted".equals(item.get("UserRank")) ? 100 : 0);
+            double score = (similarity >= SAME_RELEASE ? 2000 : 0)
+                    + ("moviehash".equals(item.get("MatchedBy")) ? 1000 : 0)
+                    + 400 * similarity
+                    + ("trusted".equals(item.get("UserRank")) ? 50 : 0);
             int downloads = parseInt(item.get("SubDownloadsCnt"));
             if (score > bestScore || (score == bestScore && downloads > bestDownloads)) {
-                bestUrl = item.get("SubDownloadLink").replace(".gz", ".srt");
-                bestExact = exact;
+                best = item;
                 bestScore = score;
                 bestDownloads = downloads;
             }
         }
-        if (bestUrl == null) {
+        if (best == null) {
             callback.onNotFound();
         } else {
-            Timber.i("Subtitle for %s: %s, score %.0f", release.name, bestExact ? "made for this file" : "closest release", bestScore);
-            callback.onFound(bestUrl, bestExact);
+            Timber.i("Subtitle for %s: %s (matched by %s), score %.0f", release.name, best.get("MovieReleaseName"),
+                    best.get("MatchedBy"), bestScore);
+            callback.onFound(best.get("SubDownloadLink").replace(".gz", ".srt"));
         }
     }
 
@@ -419,15 +424,14 @@ public class OpenSubsProvider extends SubsProvider {
     }
 
     /**
-     * @return how many of the words two release names have in common, from 0 to 1
+     * @return the share of the file's release words found in a subtitle's release name, from 0 to 1; words the
+     * subtitle adds, as "en" or "sdh", don't count against it
      */
-    private static double similarity(Set<String> a, Set<String> b) {
-        if (a.isEmpty() || b.isEmpty()) return 0;
-        Set<String> common = new HashSet<>(a);
-        common.retainAll(b);
-        Set<String> all = new HashSet<>(a);
-        all.addAll(b);
-        return (double) common.size() / all.size();
+    private static double similarity(Set<String> file, Set<String> subtitle) {
+        if (file.isEmpty()) return 0;
+        Set<String> common = new HashSet<>(file);
+        common.retainAll(subtitle);
+        return (double) common.size() / file.size();
     }
 
     private static Set<String> words(String name) {

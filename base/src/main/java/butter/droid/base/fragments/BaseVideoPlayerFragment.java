@@ -655,18 +655,37 @@ public abstract class BaseVideoPlayerFragment
             return;
         }
 
-        SubtitleDownloader subtitleDownloader = new SubtitleDownloader(
+        final SubtitleDownloader subtitleDownloader = new SubtitleDownloader(
                 providerManager.getCurrentSubsProvider(),
                 getActivity(), mCallback.getInfo(), mCurrentSubsLang);
         subtitleDownloader.setSubtitleDownloaderListener(this);
 
-        // a subtitle made for this very file is timed for it; one for the closest release name usually is too
-        VideoRelease release = VideoRelease.of(service == null ? null : service.getCurrentTorrent());
-        if (release != null) {
-            subtitleDownloader.downloadForRelease(release);
-            return;
-        }
+        // a subtitle made for this very file is timed for it; one for the closest release name usually is too.
+        // Hashing reads the file, so off the main thread.
+        final Torrent torrent = service == null ? null : service.getCurrentTorrent();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final VideoRelease release = VideoRelease.of(torrent);
+                mSubtitleHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (FragmentUtil.isNotAdded(BaseVideoPlayerFragment.this)) return;
+                        if (release != null) {
+                            subtitleDownloader.downloadForRelease(release);
+                        } else {
+                            loadOrDownloadTitleSubtitle(subtitleDownloader);
+                        }
+                    }
+                });
+            }
+        }, "SubtitleRelease").start();
+    }
 
+    /**
+     * Loads the subtitle found for the title, downloading it the first time.
+     */
+    private void loadOrDownloadTitleSubtitle(SubtitleDownloader subtitleDownloader) {
         try {
             mSubsFile = SubtitleDownloader.getDownloadedSubtitleFile(getActivity(), mMedia, mCurrentSubsLang);
             if (mSubsFile != null && mSubsFile.exists()) {

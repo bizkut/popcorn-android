@@ -70,7 +70,7 @@ public class SubtitleDownloader {
         }
         subsProvider.findForRelease(media, subtitleLanguage, release, new SubsProvider.ReleaseCallback() {
             @Override
-            public void onFound(String url, boolean exactRelease) {
+            public void onFound(String url) {
                 subsProvider.download(url, releaseFile, subtitleLanguage, new Callback() {
                     @Override
                     public void onFailure(Call call, IOException e) {
