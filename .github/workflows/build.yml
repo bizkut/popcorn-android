@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  tv:
-    name: Android TV APKs
+  apks:
+    name: Android TV and phone APKs
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,7 +54,8 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Popcorn Time"
           fi
           echo "::add-mask::$KEY_PASSWORD"
-          # read by the signing config in tv/build.gradle, which uses one password for the store and the key
+          # read by the signing configs in tv/build.gradle and mobile/build.gradle, which use one password for the
+          # store and the key; the TV and phone apps share the key
           echo "S_KEYSTORE=$keystore" >> "$GITHUB_ENV"
           echo "S_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "S_KEYPASS=$KEY_PASSWORD" >> "$GITHUB_ENV"
@@ -66,32 +67,43 @@ jobs:
         run: |
           # instead of the much newer NDK the runner comes with
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/21.4.7075529" ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/21.4.7075529"
-          ./gradlew --no-daemon --stacktrace :tv:assembleArmRelease :tv:assembleX86Release
+          ./gradlew --no-daemon --stacktrace :tv:assembleArmRelease :tv:assembleX86Release :mobile:assembleArmRelease :mobile:assembleX86Release
 
       - uses: actions/upload-artifact@v4
         with:
           name: popcorn-time-tv
           path: tv/build/outputs/apk/*/release/*.apk
 
-      # a new TV version reaching development is released, with the notes in tv/release-notes/<version>.md
-      - name: Publish release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: popcorn-time-phone
+          path: mobile/build/outputs/apk/*/release/*.apk
+
+      # a new version of either app reaching development is released, with the notes in
+      # <module>/release-notes/<version>.md, as tv-v<version> or mobile-v<version>, which the in-app updater looks for
+      - name: Publish releases
         if: github.ref == 'refs/heads/development'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^ *versionName "\(.*\)"$/\1/p' tv/build.gradle | head -n 1)
-          tag="tv-v$version"
-          if gh release view "$tag" > /dev/null 2>&1; then
-            echo "$tag is already released"
-            exit 0
-          fi
-          notes="tv/release-notes/$version.md"
-          if [ -f "$notes" ]; then
-            notes_option=(--notes-file "$notes")
-          else
-            notes_option=(--generate-notes)
-          fi
-          gh release create "$tag" tv/build/outputs/apk/*/release/*.apk \
-            --target "$GITHUB_SHA" \
-            --title "Popcorn Time TV $version" \
-            "${notes_option[@]}"
+          publish() {
+            module=$1 title=$2
+            version=$(sed -n 's/^ *versionName "\(.*\)"$/\1/p' "$module/build.gradle" | head -n 1)
+            tag="$module-v$version"
+            if gh release view "$tag" > /dev/null 2>&1; then
+              echo "$tag is already released"
+              return
+            fi
+            notes="$module/release-notes/$version.md"
+            if [ -f "$notes" ]; then
+              notes_option=(--notes-file "$notes")
+            else
+              notes_option=(--generate-notes)
+            fi
+            gh release create "$tag" "$module"/build/outputs/apk/*/release/*.apk \
+              --target "$GITHUB_SHA" \
+              --title "$title $version" \
+              "${notes_option[@]}"
+          }
+          publish tv "Popcorn Time TV"
+          publish mobile "Popcorn Time for phones"
